@@ -109,9 +109,18 @@ proof
     have shapeZ := exchange.shape with relatedZ
     -- In each of the nine cases the two values agree or the indices clash.
     rcases shapeY with ⟨xc, yA⟩ | ⟨xk, yB⟩ | ⟨xnc, xnk, yC⟩
-    . rcases shapeZ with ⟨zc, zA⟩ | ⟨zk, zB⟩ | ⟨znc, znk, zC⟩; . cc; . cc; . cc
-    . rcases shapeZ with ⟨zc, zA⟩ | ⟨zk, zB⟩ | ⟨znc, znk, zC⟩; . cc; . cc; . cc
-    . rcases shapeZ with ⟨zc, zA⟩ | ⟨zk, zB⟩ | ⟨znc, znk, zC⟩; . cc; . cc; . cc
+    . rcases shapeZ with ⟨zc, zA⟩ | ⟨zk, zB⟩ | ⟨znc, znk, zC⟩
+      . cc
+      . cc
+      . cc
+    . rcases shapeZ with ⟨zc, zA⟩ | ⟨zk, zB⟩ | ⟨znc, znk, zC⟩
+      . cc
+      . cc
+      . cc
+    . rcases shapeZ with ⟨zc, zA⟩ | ⟨zk, zB⟩ | ⟨znc, znk, zC⟩
+      . cc
+      . cc
+      . cc
   . intros x input
     by_cases xc : x = c
     . refine ⟨(T(c) ∪ {e}) ∖ {f}, swappedC, ?_⟩

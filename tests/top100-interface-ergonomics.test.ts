@@ -325,10 +325,9 @@ proof
     exact pow.two
   . rfl
 `);
-  assert.match(message, /line 9: no goals remain in this case; line 8 \(simp \[pow\.two\]\) closed it, and the step does not apply to the next goal: pow\.two/u);
-  // A step that does apply to the next goal still closes it, as library
-  // proofs rely on.
-  check(main + `
+  assert.match(message, /line 9: no goals remain in this case; line 8 \(simp \[pow\.two\]\) closed it/u);
+  // Even a step that would solve a sibling goal cannot escape its branch.
+  assert.match(failure(main + `
 theorem fallthrough (x : Set)
   requires h : x = x
   shows x = x ∧ x = x
@@ -336,5 +335,5 @@ proof
   constructor
   . exact h
     exact h
-`);
+`), /no goals remain in this case/);
 });

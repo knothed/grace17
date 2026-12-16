@@ -184,7 +184,7 @@ export const tacticReference = new Map([
     "A check containing `sorry` succeeds so downstream work can continue, and its source line, goal, theorem, and axiom name are retained in results and axiom audits. Nothing with a `sorry` belongs in Cumulus.",
   ]],
   [". tactic", [
-    "For multi-step branches, put `.` at the branch boundary and indent the tactics beneath it; a `have` block may begin right after the bullet.",
+    "For multi-step branches, put `.` at the branch boundary and indent the tactics beneath it; a `have` block may begin right after the bullet. A dot may also stand alone with its body on the following indented lines. Semicolon-separated steps after a dot stay in that branch until the next dot. The Workbench retains all open goals in its goal display; goals set aside can only be worked on after the completed branch ends.",
   ]],
   ["tactic1; . tactic2", [
     "Tactics normally occupy one line; a semicolon gives the same sequence on one line.",

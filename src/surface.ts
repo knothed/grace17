@@ -1160,6 +1160,7 @@ export function elaborateModule(kernel: Kernel, source: string, options: Elabora
   const sorryStart = surfaceSorries.get(kernel)?.length ?? 0;
   const warnings: SurfaceWarning[] = [];
   const sourceLines = source.split(/\r?\n/);
+  // Keep the focus marker of a bullet heading as a separate tactic line.
   const lines = sourceLines.map((raw, index) => {
     const narrative = /^([ \t]*)(\.\s*)?--([!|])(?:\s+(.*)|\s*)$/.exec(raw);
     if (narrative) {
@@ -1178,7 +1179,9 @@ export function elaborateModule(kernel: Kernel, source: string, options: Elabora
       columnStart: leading.length + 1,
       columnEnd: content.trimEnd().length + 1,
     };
-  }).filter(line => line.text.length > 0);
+  }).filter(line => line.text.length > 0).flatMap(line => line.narrative && /^\.\s/u.test(line.text)
+    ? [{ ...line, text: ".", indent: line.indent - 2, columnEnd: line.columnStart + 1, narrative: undefined }, line]
+    : [line]);
   const definitions: string[] = [];
   const theorems: string[] = [];
   const theoremLocations: SurfaceTheoremLocation[] = [];
@@ -5310,6 +5313,7 @@ function elaborateTheorem(kernel: Kernel, block: readonly SourceLine[], scope: S
   if (emptyNarrative) throw new SurfaceError(emptyNarrative.line, "proof narrative text cannot be empty");
   const theoremBodyForValidation = joinTacticContinuations(block.slice(1).filter(line => !line.narrative)).flatMap(splitTacticLine);
   const stray = theoremBodyForValidation.find(line =>
+    !(line.bullet && line.text === ".") &&
     line.text !== "proof" && !line.text.startsWith("shows ") && !line.text.startsWith("requires ") && !line.text.startsWith("induction ") &&
     !line.text.startsWith("|") && !line.text.startsWith("settle") && !line.text.startsWith("witness ") && !line.text.startsWith("use ") &&
     !line.text.startsWith("have ") && !line.text.startsWith("apply ") && !line.text.startsWith("exact ") && !line.text.startsWith("show ") && !line.text.startsWith("refine ") &&
@@ -6097,6 +6101,7 @@ function splitTacticLine(line: SourceLine): readonly SourceLine[] {
   const pieces: { text: string; start: number; end: number; indent: number; bullet: boolean }[] = [];
   let start = 0;
   let depth = 0;
+  let sequenceIndent = line.indent;
   // A `by` owns the rest of the line: `_ = t := by rw h; ring` and
   // `have h : P by rw h; ring` run both tactics on the nested goal, so a
   // `;` after the `by` is split by the nested script, not here.
@@ -6118,6 +6123,7 @@ function splitTacticLine(line: SourceLine): readonly SourceLine[] {
       // written after the arrow is the first step of that branch.
       const caseHeader = FINITE_INDUCTION_CASE_HEADER.exec(trimmed);
       if (caseHeader) {
+        sequenceIndent = line.indent + 2;
         pieces.push({ text: caseHeader[1]!, start: start + leading, end: start + leading + caseHeader[1]!.length,
           indent: line.indent + 2, bullet: true });
         if (caseHeader[2]) pieces.push({ text: caseHeader[2], start: index - trailing - caseHeader[2].length,
@@ -6127,8 +6133,9 @@ function splitTacticLine(line: SourceLine): readonly SourceLine[] {
       }
       // The command following a bullet begins inside that branch. Preserve
       // its effective indentation for nested `have` and `calc` bodies.
-      if (text) pieces.push({ text, start: start + leading, end: index - trailing,
-        indent: line.indent + bulletWidth, bullet: bulletWidth > 0 });
+      if (bulletWidth > 0) sequenceIndent = line.indent + Math.max(2, bulletWidth);
+      if (text || bulletWidth > 0) pieces.push({ text: text || ".", start: start + leading, end: index - trailing,
+        indent: sequenceIndent, bullet: bulletWidth > 0 });
       start = index + 1;
     }
   }
@@ -6468,8 +6475,16 @@ function elaborateTacticTheorem(
     goal: () => pending[0]?.goal,
   };
   const visibility = scopeVisibility(kernel, scope);
+  // Sibling goals remain in public snapshots so proof traces stay continuous;
+  // only `pending` is available to tactic execution.
+  const branchFrames: {
+    readonly indent: number;
+    readonly start: SourceLine;
+    readonly deferred: TacticGoal[];
+    closedAt?: SourceLine;
+  }[] = [];
   const snapshot = (): TacticStateSnapshot => !captureTrace ? { goals: [] } : ({
-    goals: pending.map(item => ({
+    goals: (branchFrames.length ? pending.concat(...branchFrames.toReversed().map(frame => frame.deferred)) : pending).map(item => ({
       goal: item.goal,
       assumptions: [...item.assumptions],
       locals: [...item.locals].map(([localName, local]) => ({ name: localName, formula: local.formula })),
@@ -6483,12 +6498,20 @@ function elaborateTacticTheorem(
     readonly continuation: TacticGoal;
   }[] = [];
   let calculation: { readonly indent: number } | undefined;
-  // Bullet branches. A step written in a branch whose goal is already
-  // closed, and that does not apply to the goal it reaches instead, is
-  // reported with the line that closed the branch. A branch is closed once
-  // the goals pending when its bullet was read, less its own, are all that
-  // remain.
-  const branchFrames: { readonly indent: number; readonly remaining: number; closedAt?: SourceLine }[] = [];
+  // Only the focused branch's goals are executable. Sibling goals are
+  // restored after the branch has closed and its indentation scope ends.
+  const finishBranch = (line: SourceLine): void => {
+    const frame = branchFrames.at(-1)!;
+    if (pending.length) {
+      throw new SurfaceError(line.number,
+        `branch opened at line ${frame.start.number} is incomplete; next is ${formatFormula(pending[0]!.goal)}`,
+        captureTrace ? { initial, steps: traceSteps, ...(narrative.length ? { narrative } : {}), ...(scopeEntries.length ? { scope: scopeEntries } : {}) } : undefined);
+    }
+    branchFrames.pop();
+    pending.push(...frame.deferred);
+    const parent = branchFrames.at(-1);
+    if (parent && !parent.closedAt && pending.length === 0) parent.closedAt = frame.closedAt;
+  };
 
   interface CalculationRelation {
     readonly key: string;
@@ -6617,7 +6640,12 @@ function elaborateTacticTheorem(
 
   const focused = (line: SourceLine): TacticGoal => {
     const current = pending[0];
-    if (!current) throw new SurfaceError(line.number, "no goals remain");
+    if (!current) {
+      const closed = branchFrames.at(-1)?.closedAt;
+      throw new SurfaceError(line.number, closed
+        ? `no goals remain in this case; line ${closed.number} (${closed.text}) closed it`
+        : "no goals remain");
+    }
     return current;
   };
   const close = (line: SourceLine, given: Proof): void => {
@@ -6881,6 +6909,8 @@ function elaborateTacticTheorem(
     const line = lines[lineIndex]!;
     resolutionLine = line.number;
     const tacticProfileStart = globalThis.performance?.now();
+    while (branchFrames.length && (line.indent < branchFrames.at(-1)!.indent ||
+      (line.bullet === true && line.indent <= branchFrames.at(-1)!.indent))) finishBranch(line);
     if (calculation && line.indent <= calculation.indent) {
       throw new SurfaceError(line.number,
         `calc chain is incomplete; next is ${formatFormula(pending[0]!.goal)}`,
@@ -6900,15 +6930,15 @@ function elaborateTacticTheorem(
       throw new SurfaceError(line.number, `dedent after completing local proof ${completedFrame.name}`,
         captureTrace ? { initial, steps: traceSteps, ...(narrative.length ? { narrative } : {}), ...(scopeEntries.length ? { scope: scopeEntries } : {}) } : undefined);
     }
-    while (branchFrames.length && (line.indent < branchFrames.at(-1)!.indent ||
-      (line.bullet === true && line.indent <= branchFrames.at(-1)!.indent))) branchFrames.pop();
-    const closedBranch = line.bullet !== true && branchFrames.at(-1)?.indent === line.indent
-      ? branchFrames.at(-1)!.closedAt : undefined;
-    if (line.bullet === true) branchFrames.push({ indent: line.indent, remaining: pending.length - 1 });
     const before = snapshot();
     let stepInfo: TacticTraceStep["info"];
     let stepFailed = false;
     try {
+    if (line.bullet === true) {
+      focused(line);
+      branchFrames.push({ indent: line.indent, start: line, deferred: pending.splice(1) });
+    }
+    if (line.bullet === true && line.text === ".") continue;
     let command = expandUserTactic(kernel, line.text, scope, line.number);
     // Explicit bounds are required; omission never enables recursive relief.
     const simpConfig = /^(simp|simpa)\s+\(([^)]*)\)(.*)$/u.exec(command);
@@ -11702,18 +11732,15 @@ function elaborateTacticTheorem(
     } catch (error) {
       stepFailed = true;
       const message = (error instanceof Error ? error.message : String(error)).replace(/^line \d+: /u, "");
-      const failure = closedBranch
-        ? new SurfaceError(line.number,
-          `no goals remain in this case; line ${closedBranch.number} (${closedBranch.text}) closed it, ` +
-          `and the step does not apply to the next goal: ${message}`)
-        : error instanceof SurfaceError ? error : new SurfaceError(line.number, message);
+      const failure = error instanceof SurfaceError ? error : new SurfaceError(line.number, message);
       // `traceSteps` is retained by reference: the finally block
       // below appends the failing command and its unchanged/partial goal state.
       if (captureTrace) failure.partialTrace ??= { initial, steps: traceSteps, ...(narrative.length ? { narrative } : {}), ...(scopeEntries.length ? { scope: scopeEntries } : {}) };
       throw failure;
     } finally {
       if (!stepFailed) {
-        for (const frame of branchFrames) if (!frame.closedAt && pending.length <= frame.remaining) frame.closedAt = line;
+        const frame = branchFrames.at(-1);
+        if (frame && !frame.closedAt && pending.length === 0) frame.closedAt = line;
       }
       const tacticProfileThreshold = Number((globalThis as typeof globalThis & {
         process?: { env?: Record<string, string | undefined> };
@@ -11724,12 +11751,14 @@ function elaborateTacticTheorem(
           console.error(`${elapsed.toFixed(2)} ms\t${name || "<nested>"}:${line.number}\t${line.text}`);
         }
       }
-      if (captureTrace) traceSteps.push({
+      if (captureTrace && !(line.bullet && line.text === ".")) traceSteps.push({
         line: line.number, columnStart: line.columnStart, columnEnd: line.columnEnd,
         command: line.text, ...(stepInfo ? { info: stepInfo } : {}), before, after: snapshot(),
       });
     }
   }
+
+  while (branchFrames.length) finishBranch(lines.at(-1)!);
 
   if (calculation) {
     throw new SurfaceError(lines.at(-1)!.number,

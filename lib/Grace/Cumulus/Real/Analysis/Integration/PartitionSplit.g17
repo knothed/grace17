@@ -1418,40 +1418,40 @@ proof
           p[succ(0)], B, K)
         have length : IntervalPartition(p, A, B, add(succ(0), K)) by rwa [add, add.left_unit]
         exact IntervalPartition.suffix with length
-    have tailPoint := ih with shiftedRealSequence(p, succ(0)),
-      p[succ(0)], pointOne, tail, afterFirst
-    cases tailPoint with atVertex | inCell
-    . obtain ⟨i, naturalI, bound, value⟩ := atVertex
-      left
-      witness succ(i)
-      constructor
-      . exact nat.omega.forward at succ(i) with
-          Naturals.constructor.succ at i with nat.omega.backward at i with naturalI
-      . constructor
-        . have lifted := LessEqual.add_monotone_right at i, K, 1 with bound
-          rwa [add.right_one, add.right_one] at lifted
+      have tailPoint := ih with shiftedRealSequence(p, succ(0)),
+        p[succ(0)], pointOne, tail, afterFirst
+      cases tailPoint with atVertex | inCell
+      . obtain ⟨i, naturalI, bound, value⟩ := atVertex
+        left
+        witness succ(i)
+        constructor
+        . exact nat.omega.forward at succ(i) with
+            Naturals.constructor.succ at i with nat.omega.backward at i with naturalI
+        . constructor
+          . have lifted := LessEqual.add_monotone_right at i, K, 1 with bound
+            rwa [add.right_one, add.right_one] at lifted
           . have shifted := shiftedRealSequence.value at p, succ(0), i with points
             simp [add, value] at shifted
             rw <- shifted
             rfl
-    . obtain ⟨m, naturalI, bound, left, right⟩ := inCell
-      right
-      witness succ(m)
-      constructor
-      . exact nat.omega.forward at succ(m) with
-          Naturals.constructor.succ at m with nat.omega.backward at m with naturalI
-      . constructor
-        . have lifted := Less.add_LessEqual at m, K, 1, 1 with
-            bound, LessEqual.reflexive at 1 with
-              Naturals.constructor.succ at 0 with Naturals.constructor.zero
-          rwa [add.right_one, add.right_one] at lifted
-        . have shiftedLeft := shiftedRealSequence.value at p, succ(0), m with points
-          have shiftedRight := shiftedRealSequence.value at p, succ(0), succ(m) with points
-          simp [add] at shiftedLeft
-          simp [add] at shiftedRight
-          rw shiftedLeft at left
-          rw shiftedRight at right
-          refine ⟨left, right⟩
+      . obtain ⟨m, naturalI, bound, left, right⟩ := inCell
+        right
+        witness succ(m)
+        constructor
+        . exact nat.omega.forward at succ(m) with
+            Naturals.constructor.succ at m with nat.omega.backward at m with naturalI
+        . constructor
+          . have lifted := Less.add_LessEqual at m, K, 1, 1 with
+              bound, LessEqual.reflexive at 1 with
+                Naturals.constructor.succ at 0 with Naturals.constructor.zero
+            rwa [add.right_one, add.right_one] at lifted
+          . have shiftedLeft := shiftedRealSequence.value at p, succ(0), m with points
+            have shiftedRight := shiftedRealSequence.value at p, succ(0), succ(m) with points
+            simp [add] at shiftedLeft
+            simp [add] at shiftedRight
+            rw shiftedLeft at left
+            rw shiftedRight at right
+            refine ⟨left, right⟩
 
 -- IndexedInsertionVertices
 theorem indexedInsertedPoints.before (p : Set) (C : Real, k i : Nat)
@@ -1526,7 +1526,7 @@ proof
     witness i
     refine ⟨nat.omega.forward at i with assumption, iLeNext, value⟩
   cases rest with equal | after
-  . have bounded : i ≤ k
+  have bounded : i ≤ k
       rw equal
       exact LessEqual.reflexive with assumption
   have value := indexedInsertedPoints.before with points, bounded
@@ -1801,9 +1801,9 @@ proof
       witness H
       refine ⟨naturalH, fineS, oldVertices, nextPrefix⟩
     . cases rest with endpoint | impossible
-      . have endQ : q[M] = B
-          rcases source with ⟨points, start, finish, increasing⟩
-          exact finish
+      have endQ : q[M] = B
+        rcases source with ⟨points, start, finish, increasing⟩
+        exact finish
       have endR : r[L] = B
         rcases partitionR with ⟨points, start, finish, increasing⟩
         exact finish

@@ -122,6 +122,23 @@ notation also has a plain ASCII spelling; see [notation](notation.md).
 
 ## The shape of a proof
 
+After a tactic creates several goals, a leading `.` focuses the first goal
+and sets the others aside. The branch must solve that goal and every subgoal
+it creates before the next sibling dot or a dedent. Steps following the first
+tactic align with that tactic; further indented dots create nested branches:
+
+```g17
+  constructor
+  . constructor
+    . exact hP
+    . exact hQ
+  . exact hR
+```
+
+Here the original goal is `(P ∧ Q) ∧ R`. An unfinished branch is an error,
+and additional steps in a completed branch cannot consume a sibling goal.
+A dot may also stand alone with its tactics on the following indented lines.
+
 Most proofs are built from a few moves. Read the goal, expose its outer
 shape, and take the next small step:
 

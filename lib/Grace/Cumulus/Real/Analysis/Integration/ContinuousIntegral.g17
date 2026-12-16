@@ -440,8 +440,8 @@ proof
   . have function : FunctionBetween(f, ℝ, ℝ)
       rcases continuous with ⟨function, subset, points⟩
       exact function
-  rw ← equal
-  exact RiemannIntegrable.point with function
+    rw ← equal
+    exact RiemannIntegrable.point with function
   . have le := realLe.characterization.forward with ordered
     rcases le with ⟨realA, realB, subset⟩
     have proper : A ⊂ B by refine ⟨subset, different⟩

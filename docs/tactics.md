@@ -1372,9 +1372,9 @@ a synthetic axiom is introduced and recorded
 
 ### `. tactic`
 
-**Start the next focused subgoal branch.** Indent the following steps beneath the dot. Branches make the proof's shape visible. A step written in a branch whose goal an earlier step already closed, and that does not apply to the next goal, is reported as no goals remain in this case, naming the line that closed the branch.
+**Start the next focused subgoal branch.** A dot focuses the first open goal and sets the other goals aside. Indent subsequent steps to align with the tactic after the dot; a further indented dot opens a nested branch. Every goal produced inside the branch must be solved before a sibling dot or a dedent. Further steps in a completed branch are errors and cannot solve another branch's goal.
 
-For multi-step branches, put `.` at the branch boundary and indent the tactics beneath it; a `have` block may begin right after the bullet.
+For multi-step branches, put `.` at the branch boundary and indent the tactics beneath it; a `have` block may begin right after the bullet. A dot may also stand alone with its body on the following indented lines. Semicolon-separated steps after a dot stay in that branch until the next dot. The Workbench retains all open goals in its goal display; goals set aside can only be worked on after the completed branch ends.
 
 ```g17
 constructor
