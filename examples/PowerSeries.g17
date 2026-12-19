@@ -11,28 +11,28 @@ section Series
 variable (R : Set)
 hypothesis comm : CommRing(R)
 
-theorem square (a b : powerSeriesRing(R))
-  shows (a + b) ^ 2 = a ^ 2 + powerSeriesRing(R)[2] * a * b + b ^ 2
+theorem square (a b : R[[X]])
+  shows (a + b) ^ 2 = a ^ 2 + R[[X]][2] * a * b + b ^ 2
 proof
   ring
 
-theorem shift_two (a : powerSeriesRing(R))
+theorem shift_two (a : R[[X]])
   shows seriesCoeff(seriesX(R) ^ 2 * a, 2) = seriesCoeff(a, 0)
 proof
   have bound : (2:N) ≤ 2 by arith
   have shift := seriesX.mul_pow_coeff_ge with *
   simpa [sub.self] using shift
 
-theorem below_shift (a : powerSeriesRing(R))
+theorem below_shift (a : R[[X]])
   shows seriesCoeff(seriesX(R) ^ 2 * a, 1) = R.zero
 proof
   have bound : (1:N) < 2 by arith
   exact seriesX.mul_pow_coeff_below with *
 
 -- A coefficient inverse is supplied explicitly; the series ring is a ring.
-theorem inverse_product (a : powerSeriesRing(R), u : R)
+theorem inverse_product (a : R[[X]], u : R)
   requires constantInverse : u * seriesCoeff(a, 0) = R.one
-  shows a * a⁻¹ = Ring.one(powerSeriesRing(R))
+  shows a * a⁻¹ = Ring.one(R[[X]])
 proof
   have unit := seriesUnit.of_constant_inverse with *
   have product := unitInverse.mul with *
@@ -40,7 +40,7 @@ proof
   rwa commute
 
 theorem linear_denominator (c : R, n : Nat)
-  shows seriesCoeff((Ring.one(powerSeriesRing(R)) -
+  shows seriesCoeff((Ring.one(R[[X]]) -
       C(c) * seriesX(R))⁻¹, n) = c ^ n
 proof
   rw seriesMonomial.linear

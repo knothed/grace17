@@ -189,3 +189,6 @@ proof
   have parts := powerSeries.parts with *
   unfold powerSeriesRing
   exact CommRing.of_parts with parts
+
+notation postfix 95 "[[X]]" => powerSeriesRing
+notation postfix 95 "⟦X⟧" => powerSeriesRing

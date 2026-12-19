@@ -12,29 +12,26 @@ variable (R : Set)
 hypothesis comm : CommRing(R)
 
 section NumeratorNotation
-notation ring S := (Ring.carrier(powerSeriesRing(R)),
-  Ring.add(powerSeriesRing(R)), Ring.zero(powerSeriesRing(R)),
-  Ring.neg(powerSeriesRing(R)), Ring.mul(powerSeriesRing(R)),
-  Ring.one(powerSeriesRing(R)))
+notation ring S := R[[X]]
 
 -- c_i is the coefficient of lag i+1; only its first r entries are used.
-def recurrenceDenominator (c : powerSeriesRing(R), r : Nat) :
-    powerSeriesRing(R) := 1 - seriesX(R) * seriesTruncate(R, c, r)
+def recurrenceDenominator (c : R[[X]], r : Nat) :
+    R[[X]] := 1 - seriesX(R) * seriesTruncate(R, c, r)
 
-def recurrenceNumerator (q b : powerSeriesRing(R), r : Nat) :
-    powerSeriesRing(R) :=
+def recurrenceNumerator (q b : R[[X]], r : Nat) :
+    R[[X]] :=
   seriesTruncate(R, (seriesTruncate(R, b, r) * q), r)
 
 end NumeratorNotation
 
-theorem recurrenceDenominator.expand (c : powerSeriesRing(R), r : Nat)
-  shows recurrenceDenominator(R, c, r) = Ring.one(powerSeriesRing(R)) -
+theorem recurrenceDenominator.expand (c : R[[X]], r : Nat)
+  shows recurrenceDenominator(R, c, r) = Ring.one(R[[X]]) -
     seriesX(R) * seriesTruncate(R, c, r)
 proof
   simp [recurrenceDenominator, Ring.sub]
 
 -- This finite sum involves only a_0,...,a_(n-1).
-def recurrenceHistory (q a : powerSeriesRing(R), n : Nat) : R :=
+def recurrenceHistory (q a : R[[X]], n : Nat) : R :=
   finiteRingSum(n, R.carrier, R.add, R.zero, R.neg, R.mul, R.one,
     inverseRow(R, q, n, restrict(a, n)))
 
@@ -42,7 +39,7 @@ predicate LinearRecurrence (q a : Set, r : Nat) :=
   ∀ n ∈ ℕ, r ≤ n → seriesCoeff(a, n) =
     Ring.neg(R)(recurrenceHistory(R, q, a, n))
 
-theorem recurrenceDenominator.constant (c : powerSeriesRing(R), r : Nat)
+theorem recurrenceDenominator.constant (c : R[[X]], r : Nat)
   shows seriesCoeff(recurrenceDenominator(R, c, r), 0) = R.one
 proof
   have below : (0:N) < 1 by arith
@@ -56,7 +53,7 @@ proof
   ring
 
 theorem recurrenceDenominator.coeff_succ
-    (c : powerSeriesRing(R), r n : Nat)
+    (c : R[[X]], r n : Nat)
   shows seriesCoeff(recurrenceDenominator(R, c, r), succ(n)) =
     -seriesCoeff(seriesTruncate(R, c, r), n)
 proof
@@ -74,7 +71,7 @@ proof
   ring
 
 theorem recurrenceDenominator.coeff_lag
-    (c : powerSeriesRing(R), r n : Nat)
+    (c : R[[X]], r n : Nat)
   requires below : n < r
   shows seriesCoeff(recurrenceDenominator(R, c, r), succ(n)) =
     -seriesCoeff(c, n)
@@ -83,7 +80,7 @@ proof
   rfl
 
 theorem recurrenceDenominator.coeff_above
-    (c : powerSeriesRing(R), r n : Nat)
+    (c : R[[X]], r n : Nat)
   requires above : r ≤ n
   shows seriesCoeff(recurrenceDenominator(R, c, r), succ(n)) = R.zero
 proof
@@ -92,7 +89,7 @@ proof
 
 -- The coefficient of degree n<r is b_n + sum_(i<n) q_(n-i)b_i.
 theorem recurrenceNumerator.coeff_below
-    (q b : powerSeriesRing(R), r n : Nat)
+    (q b : R[[X]], r n : Nat)
   requires unit : seriesCoeff(q, 0) = R.one
   requires below : n < r
   shows seriesCoeff(recurrenceNumerator(R, q, b, r), n) =
@@ -105,7 +102,7 @@ proof
   ring
 
 theorem recurrenceNumerator.coeff_ge
-    (q b : powerSeriesRing(R), r n : Nat)
+    (q b : R[[X]], r n : Nat)
   requires above : r ≤ n
   shows seriesCoeff(recurrenceNumerator(R, q, b, r), n) = R.zero
 proof
@@ -113,7 +110,7 @@ proof
   exact seriesTruncate.coeff_ge with *
 
 theorem LinearRecurrence.iff_equation
-    (q a b : powerSeriesRing(R), r : Nat)
+    (q a b : R[[X]], r : Nat)
   requires unit : seriesCoeff(q, 0) = R.one
   shows ((∀ n ∈ r, seriesCoeff(a, n) = seriesCoeff(b, n)) ∧
       LinearRecurrence(R, q, a, r)) ↔
@@ -165,7 +162,7 @@ proof
       unfold recurrenceHistory
       linear_combination coefficients
 
-theorem recurrence.solution (q p : powerSeriesRing(R))
+theorem recurrence.solution (q p : R[[X]])
   requires unit : seriesCoeff(q, 0) = R.one
   shows (p * q⁻¹) * q = p
 proof
@@ -176,7 +173,7 @@ proof
   rw [rearrange, cancel]
   ring
 
-theorem recurrence.unique (q p a b : powerSeriesRing(R))
+theorem recurrence.unique (q p a b : R[[X]])
   requires unit : seriesCoeff(q, 0) = R.one
   requires first : a * q = p
   requires second : b * q = p
@@ -200,7 +197,7 @@ proof
 
 -- The lag sum has n+1 entries, with the entries beyond r identically zero.
 theorem recurrenceDenominator.product_coeff
-    (c a : powerSeriesRing(R), r n : Nat)
+    (c a : R[[X]], r n : Nat)
   shows seriesCoeff(recurrenceDenominator(R, c, r) * a, succ(n)) =
     seriesCoeff(a, succ(n)) -
       finiteRingSum(succ(n), R.carrier, R.add, R.zero, R.neg, R.mul, R.one,
@@ -221,7 +218,7 @@ proof
   rfl
 
 theorem LinearRecurrence.finite_order_iff
-    (c a b : powerSeriesRing(R), r : Nat)
+    (c a b : R[[X]], r : Nat)
   requires positive : 0 < r
   shows ((∀ n ∈ r, seriesCoeff(a, n) = seriesCoeff(b, n)) ∧
       (∀ n ∈ ℕ, r ≤ succ(n) → seriesCoeff(a, succ(n)) =
@@ -269,11 +266,11 @@ proof
     linear_combination step - coefficient
 
 theorem LinearRecurrence.exists_unique
-    (c b : powerSeriesRing(R), r : Nat)
-  shows ∃ a ∈ powerSeriesRing(R),
+    (c b : R[[X]], r : Nat)
+  shows ∃ a ∈ R[[X]],
     ((∀ n ∈ r, seriesCoeff(a, n) = seriesCoeff(b, n)) ∧
       LinearRecurrence(R, recurrenceDenominator(R, c, r), a, r)) ∧
-    (∀ d ∈ powerSeriesRing(R),
+    (∀ d ∈ R[[X]],
       ((∀ n ∈ r, seriesCoeff(d, n) = seriesCoeff(b, n)) ∧
         LinearRecurrence(R, recurrenceDenominator(R, c, r), d, r)) → d = a)
 proof

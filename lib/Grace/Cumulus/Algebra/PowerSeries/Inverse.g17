@@ -106,15 +106,15 @@ proof
   have sequence := powerSeries.mem_iff.forward with memberA
   exact inverseCoefficient.mem with *
 
-instance seriesInverse.ring_mem (a : powerSeriesRing(R), u : R)
-  shows seriesInverse(R, a, u) ∈ powerSeriesRing(R)
+instance seriesInverse.ring_mem (a : R[[X]], u : R)
+  shows seriesInverse(R, a, u) ∈ R[[X]]
 proof
   have memberA := powerSeriesRing.mem_iff.forward with *
   have sequence := seriesInverse.function at R, a, u with *
   exact powerSeriesRing.mem_iff.backward with
     (powerSeries.mem_iff.backward with sequence)
 
-theorem seriesInverse.coeff (a : powerSeriesRing(R), u : R, n : Nat)
+theorem seriesInverse.coeff (a : R[[X]], u : R, n : Nat)
   shows seriesCoeff(seriesInverse(R, a, u), n) = inverseCoefficient(R, a, u, n)
 proof
   have memberA := powerSeriesRing.mem_iff.forward with *
@@ -122,7 +122,7 @@ proof
   unfold seriesCoeff
   exact seriesInverse.value with *
 
-theorem seriesInverse.history (a : powerSeriesRing(R), u : R, n : Nat)
+theorem seriesInverse.history (a : R[[X]], u : R, n : Nat)
   shows inverseCoefficient.history(R, a, u, n) = restrict(seriesInverse(R, a, u), n)
 proof
   have memberA := powerSeriesRing.mem_iff.forward with *
@@ -147,7 +147,7 @@ proof
     (seriesInverse.value at R, a, u, i with *)]
   rfl
 
-theorem seriesMul.coeff_split_last (a b : powerSeriesRing(R), n : Nat)
+theorem seriesMul.coeff_split_last (a b : R[[X]], n : Nat)
   shows seriesCoeff(b * a, n) =
     finiteRingSum(n, R.carrier, R.add, R.zero, R.neg, R.mul, R.one,
       inverseRow(R, a, n, restrict(b, n))) +
@@ -195,7 +195,7 @@ proof
   unfold seriesCoeff
   rfl
 
-theorem seriesInverse.recurrence (a : powerSeriesRing(R), u : R, n : Nat)
+theorem seriesInverse.recurrence (a : R[[X]], u : R, n : Nat)
   shows seriesCoeff(seriesInverse(R, a, u), n) =
     singleValue(R.carrier, R.zero, u, 0, n) -
       u * finiteRingSum(n, R.carrier, R.add, R.zero, R.neg, R.mul, R.one,
@@ -220,7 +220,7 @@ proof
   rw [seriesInverse.coeff, inverseCoefficient.equation, seriesInverse.history]
   ring
 
-theorem seriesInverse.coeff_zero (a : powerSeriesRing(R), u : R)
+theorem seriesInverse.coeff_zero (a : R[[X]], u : R)
   shows seriesCoeff(seriesInverse(R, a, u), 0) = u
 proof
   have memberA := powerSeriesRing.mem_iff.forward with *
@@ -243,7 +243,7 @@ proof
     (singleValue.same at R.carrier, R.zero, u, 0, 0 with *)]
   ring
 
-instance inverseRow.sum_mem (a b : powerSeriesRing(R), n : Nat)
+instance inverseRow.sum_mem (a b : R[[X]], n : Nat)
   shows finiteRingSum(n, R.carrier, R.add, R.zero, R.neg, R.mul, R.one,
     inverseRow(R, a, n, restrict(b, n))) ∈ R.carrier
 proof
@@ -259,7 +259,7 @@ proof
   have parts := CommRing.parts with comm
   exact finiteRingSum.closed with *
 
-theorem seriesInverse.coeff_positive (a : powerSeriesRing(R), u : R, n : Nat)
+theorem seriesInverse.coeff_positive (a : R[[X]], u : R, n : Nat)
   requires positive : 0 < n
   shows seriesCoeff(seriesInverse(R, a, u), n) =
     -(u * finiteRingSum(n, R.carrier, R.add, R.zero, R.neg, R.mul, R.one,
@@ -271,9 +271,9 @@ proof
     (singleValue.other at R.carrier, R.zero, u, 0, n with *)]
   ring
 
-theorem seriesInverse.mul (a : powerSeriesRing(R), u : R)
+theorem seriesInverse.mul (a : R[[X]], u : R)
   requires inverse : u * seriesCoeff(a, 0) = R[1]
-  shows seriesInverse(R, a, u) * a = Ring.one(powerSeriesRing(R))
+  shows seriesInverse(R, a, u) * a = Ring.one(R[[X]])
 proof
   apply powerSeriesRing.ext
   intros n hn
@@ -305,46 +305,46 @@ proof
         (seriesOne.coeff_succ at R, k with *)]
       ring
 
-theorem seriesInverse.mul_right (a : powerSeriesRing(R), u : R)
+theorem seriesInverse.mul_right (a : R[[X]], u : R)
   requires inverse : u * seriesCoeff(a, 0) = R[1]
-  shows a * seriesInverse(R, a, u) = Ring.one(powerSeriesRing(R))
+  shows a * seriesInverse(R, a, u) = Ring.one(R[[X]])
 proof
   have left := seriesInverse.mul with inverse
   calc
     a * seriesInverse(R, a, u) = seriesInverse(R, a, u) * a := by ring
-    _ = Ring.one(powerSeriesRing(R)) := left
+    _ = Ring.one(R[[X]]) := left
 
-theorem seriesInverse.unique (a b : powerSeriesRing(R), u : R)
+theorem seriesInverse.unique (a b : R[[X]], u : R)
   requires inverse : u * seriesCoeff(a, 0) = R[1]
-  requires product : b * a = Ring.one(powerSeriesRing(R))
+  requires product : b * a = Ring.one(R[[X]])
   shows b = seriesInverse(R, a, u)
 proof
   have right := seriesInverse.mul_right with *
   calc
-    b = b * Ring.one(powerSeriesRing(R)) := by ring
+    b = b * Ring.one(R[[X]]) := by ring
     _ = b * (a * seriesInverse(R, a, u)) := by rw right; rfl
     _ = (b * a) * seriesInverse(R, a, u) := by ring
     _ = seriesInverse(R, a, u) := by rw product; ring
 
-theorem seriesInverse.exists (a : powerSeriesRing(R), u : R)
+theorem seriesInverse.exists (a : R[[X]], u : R)
   requires inverse : u * seriesCoeff(a, 0) = R[1]
-  shows ∃ b ∈ powerSeriesRing(R), b * a = Ring.one(powerSeriesRing(R))
+  shows ∃ b ∈ R[[X]], b * a = Ring.one(R[[X]])
 proof
   exact ⟨seriesInverse(R, a, u), seriesInverse.ring_mem with *,
     seriesInverse.mul with inverse⟩
 
-theorem seriesUnit.of_constant_inverse (a : powerSeriesRing(R), u : R)
+theorem seriesUnit.of_constant_inverse (a : R[[X]], u : R)
   requires inverse : u * seriesCoeff(a, 0) = R.one
-  shows RingUnit(powerSeriesRing(R), a)
+  shows RingUnit(R[[X]], a)
 proof
   refine ⟨_, seriesInverse(R, a, u), _, ?_⟩
   . typecheck
   . typecheck
   . exact seriesInverse.mul with *
 
-theorem seriesUnit.of_constant_one (a : powerSeriesRing(R))
+theorem seriesUnit.of_constant_one (a : R[[X]])
   requires constant : seriesCoeff(a, 0) = R.one
-  shows RingUnit(powerSeriesRing(R), a)
+  shows RingUnit(R[[X]], a)
 proof
   have inverse : R.one * seriesCoeff(a, 0) = R.one
     rw constant
@@ -352,7 +352,7 @@ proof
   exact seriesUnit.of_constant_inverse with *
 
 theorem seriesUnit.inverse_of_constant_inverse
-    (a : powerSeriesRing(R), u : R)
+    (a : R[[X]], u : R)
   requires inverse : u * seriesCoeff(a, 0) = R.one
   shows a⁻¹ = seriesInverse(R, a, u)
 proof
@@ -360,7 +360,7 @@ proof
   have product := seriesInverse.mul with *
   exact unitInverse.eq_of_mul with unit, product
 
-theorem seriesUnit.inverse (a : powerSeriesRing(R))
+theorem seriesUnit.inverse (a : R[[X]])
   requires constant : seriesCoeff(a, 0) = R.one
   shows a⁻¹ = seriesInverse(R, a, R.one)
 proof

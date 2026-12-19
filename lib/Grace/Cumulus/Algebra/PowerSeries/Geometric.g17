@@ -20,7 +20,7 @@ proof
   typecheck
 
 instance seriesGeometric.ring_mem (c : R)
-  shows seriesGeometric(R, c) ∈ powerSeriesRing(R)
+  shows seriesGeometric(R, c) ∈ R[[X]]
 proof
   have sequence := seriesGeometric.function at R, c with *
   exact powerSeriesRing.mem_iff.backward with
@@ -34,8 +34,8 @@ proof
   exact seriesGeometric.value with *
 
 theorem seriesGeometric.mul (c : R)
-  shows (Ring.one(powerSeriesRing(R)) - seriesMonomial(R, c, 1)) *
-    seriesGeometric(R, c) = Ring.one(powerSeriesRing(R))
+  shows (Ring.one(R[[X]]) - seriesMonomial(R, c, 1)) *
+    seriesGeometric(R, c) = Ring.one(R[[X]])
 proof
   apply powerSeriesRing.ext
   intros n hn
@@ -62,25 +62,25 @@ proof
     ring
 
 theorem seriesGeometric.inverse (c : R)
-  shows (Ring.one(powerSeriesRing(R)) - seriesMonomial(R, c, 1))⁻¹ =
+  shows (Ring.one(R[[X]]) - seriesMonomial(R, c, 1))⁻¹ =
       seriesGeometric(R, c)
 proof
   have positive : (0:N) < 1 by arith
   have constant := seriesMonomial.denominator_constant with *
   have unit := seriesUnit.of_constant_one with *
   have product : seriesGeometric(R, c) *
-      (Ring.one(powerSeriesRing(R)) - seriesMonomial(R, c, 1)) =
-      Ring.one(powerSeriesRing(R))
+      (Ring.one(R[[X]]) - seriesMonomial(R, c, 1)) =
+      Ring.one(R[[X]])
     have commute : seriesGeometric(R, c) *
-        (Ring.one(powerSeriesRing(R)) - seriesMonomial(R, c, 1)) =
-        (Ring.one(powerSeriesRing(R)) - seriesMonomial(R, c, 1)) *
+        (Ring.one(R[[X]]) - seriesMonomial(R, c, 1)) =
+        (Ring.one(R[[X]]) - seriesMonomial(R, c, 1)) *
           seriesGeometric(R, c) by ring
     rw commute
     exact seriesGeometric.mul with *
   exact unitInverse.eq_of_mul with unit, product
 
 theorem seriesGeometric.inverse_coeff (c : R, n : Nat)
-  shows seriesCoeff((Ring.one(powerSeriesRing(R)) - seriesMonomial(R, c, 1))⁻¹, n) = c ^ n
+  shows seriesCoeff((Ring.one(R[[X]]) - seriesMonomial(R, c, 1))⁻¹, n) = c ^ n
 proof
   rw seriesGeometric.inverse
   exact seriesGeometric.coeff with *
@@ -92,7 +92,7 @@ proof
   rfl
 
 theorem seriesGeometric.x_inverse
-  shows (Ring.one(powerSeriesRing(R)) - seriesX(R))⁻¹ =
+  shows (Ring.one(R[[X]]) - seriesX(R))⁻¹ =
     seriesGeometric(R, R.one)
 proof
   unfold seriesX
@@ -111,7 +111,7 @@ proof
   rfl
 
 theorem seriesGeometric.linear_inverse (c : R)
-  shows (Ring.one(powerSeriesRing(R)) - C(c) * seriesX(R))⁻¹ = seriesGeometric(R, c)
+  shows (Ring.one(R[[X]]) - C(c) * seriesX(R))⁻¹ = seriesGeometric(R, c)
 proof
   rw seriesMonomial.linear
   exact seriesGeometric.inverse with *

@@ -29,21 +29,21 @@ theorem seriesConstant.ring_sub (a b : R)
 proof
   have hom := seriesConstantHom.hom with *
   have equation := RingHom.map_sub at seriesConstantHom(R), R,
-    powerSeriesRing(R), a, b with *
+    R[[X]], a, b with *
   rwa [seriesConstantHom.value, seriesConstantHom.value,
     seriesConstantHom.value] at equation
 
 theorem seriesConstant.ring_one
-  shows C(R.one) = Ring.one(powerSeriesRing(R))
+  shows C(R.one) = Ring.one(R[[X]])
 proof
   simp [powerSeriesRing.one, seriesOne]
 
 theorem seriesConstant.ring_zero
-  shows C(R.zero) = Ring.zero(powerSeriesRing(R))
+  shows C(R.zero) = Ring.zero(R[[X]])
 proof
   have hom := seriesConstantHom.hom with *
   have equation := RingHom.map_zero at seriesConstantHom(R), R,
-    powerSeriesRing(R) with *
+    R[[X]] with *
   rwa seriesConstantHom.value at equation
 
 theorem seriesMonomial.neg_one
@@ -57,23 +57,23 @@ proof
 theorem seriesLinear.factor (a b : R)
   requires sum : a + b = R.one
   requires product : a * b = -R.one
-  shows (Ring.one(powerSeriesRing(R)) - seriesMonomial(R, a, 1)) *
-    (Ring.one(powerSeriesRing(R)) - seriesMonomial(R, b, 1)) =
+  shows (Ring.one(R[[X]]) - seriesMonomial(R, a, 1)) *
+    (Ring.one(R[[X]]) - seriesMonomial(R, b, 1)) =
       secondOrderDenominator(R)
 proof
   have sumSeries : C(a) + C(b) =
-      Ring.one(powerSeriesRing(R))
+      Ring.one(R[[X]])
     rw [← seriesConstant.ring_add, sum, seriesConstant.ring_one]
     rfl
   have zero : R.zero - R.one = -R.one by ring
   have productSeries : C(a) * C(b) =
-      -Ring.one(powerSeriesRing(R))
+      -Ring.one(R[[X]])
     rw [← seriesConstant.ring_mul, product, ← zero,
       seriesConstant.ring_sub, seriesConstant.ring_zero, seriesConstant.ring_one]
     ring
-  have expand : (Ring.one(powerSeriesRing(R)) - seriesMonomial(R, a, 1)) *
-      (Ring.one(powerSeriesRing(R)) - seriesMonomial(R, b, 1)) =
-      Ring.one(powerSeriesRing(R)) -
+  have expand : (Ring.one(R[[X]]) - seriesMonomial(R, a, 1)) *
+      (Ring.one(R[[X]]) - seriesMonomial(R, b, 1)) =
+      Ring.one(R[[X]]) -
         (C(a) + C(b)) * seriesX(R) +
         (C(a) * C(b)) * seriesX(R) ^ 2
     rw [← seriesMonomial.linear, ← seriesMonomial.linear]
@@ -86,34 +86,34 @@ theorem seriesLinear.partial_fractions (a b s : R)
   requires differenceInverse : s * (a - b) = R.one
   shows (C(s) *
       (seriesGeometric(R, a) - seriesGeometric(R, b))) *
-    ((Ring.one(powerSeriesRing(R)) - seriesMonomial(R, a, 1)) *
-      (Ring.one(powerSeriesRing(R)) - seriesMonomial(R, b, 1))) = seriesX(R)
+    ((Ring.one(R[[X]]) - seriesMonomial(R, a, 1)) *
+      (Ring.one(R[[X]]) - seriesMonomial(R, b, 1))) = seriesX(R)
 proof
   have first := seriesGeometric.mul at R, a with *
   have second := seriesGeometric.mul at R, b with *
   have scalar : C(s) *
       (C(a) - C(b)) =
-      Ring.one(powerSeriesRing(R))
+      Ring.one(R[[X]])
     rw [← seriesConstant.ring_sub, ← seriesConstant.ring_mul,
       differenceInverse, seriesConstant.ring_one]
     rfl
   have rearrange : (C(s) *
       (seriesGeometric(R, a) - seriesGeometric(R, b))) *
-      ((Ring.one(powerSeriesRing(R)) - seriesMonomial(R, a, 1)) *
-        (Ring.one(powerSeriesRing(R)) - seriesMonomial(R, b, 1))) =
+      ((Ring.one(R[[X]]) - seriesMonomial(R, a, 1)) *
+        (Ring.one(R[[X]]) - seriesMonomial(R, b, 1))) =
       C(s) *
-        (((Ring.one(powerSeriesRing(R)) - seriesMonomial(R, a, 1)) *
+        (((Ring.one(R[[X]]) - seriesMonomial(R, a, 1)) *
             seriesGeometric(R, a)) *
-            (Ring.one(powerSeriesRing(R)) - seriesMonomial(R, b, 1)) -
-          ((Ring.one(powerSeriesRing(R)) - seriesMonomial(R, b, 1)) *
+            (Ring.one(R[[X]]) - seriesMonomial(R, b, 1)) -
+          ((Ring.one(R[[X]]) - seriesMonomial(R, b, 1)) *
             seriesGeometric(R, b)) *
-            (Ring.one(powerSeriesRing(R)) - seriesMonomial(R, a, 1))) by ring
+            (Ring.one(R[[X]]) - seriesMonomial(R, a, 1))) by ring
   rw [rearrange, first, second, ← seriesMonomial.linear, ← seriesMonomial.linear]
   have collect : C(s) *
-      (Ring.one(powerSeriesRing(R)) *
-        (Ring.one(powerSeriesRing(R)) - C(b) * seriesX(R)) -
-       Ring.one(powerSeriesRing(R)) *
-        (Ring.one(powerSeriesRing(R)) - C(a) * seriesX(R))) =
+      (Ring.one(R[[X]]) *
+        (Ring.one(R[[X]]) - C(b) * seriesX(R)) -
+       Ring.one(R[[X]]) *
+        (Ring.one(R[[X]]) - C(a) * seriesX(R))) =
       (C(s) *
         (C(a) - C(b))) * seriesX(R) by ring
   rw [collect, scalar]

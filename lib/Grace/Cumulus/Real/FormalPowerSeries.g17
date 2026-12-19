@@ -10,12 +10,12 @@ import Power
 import Algebra.PowerSeries.Map
 
 instance realRing.mem (a : Real)
-  shows a ∈ realRing
+  shows a ∈ ℝField
 proof
   rw realRing.carrierOf
   typecheck
 
 theorem realRing.pow (a : Real, n : Nat)
-  shows Ring.pow(realRing, a, n) = realPow(a, n)
+  shows Ring.pow(ℝField, a, n) = realPow(a, n)
 proof
-  simp [Ring.pow, realPow, realRing, Ring.mk.mul, Ring.mk.one]
+  simp [Ring.pow, realPow, ℝField, Ring.mk.mul, Ring.mk.one]

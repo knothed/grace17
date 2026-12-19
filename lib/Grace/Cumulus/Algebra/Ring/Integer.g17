@@ -11,6 +11,8 @@ import Int.Embedding
 def integerRing : Set :=
   Ring.mk(ℤ, integerAdd, integerZero, integerNeg, integerMul, integerOne)
 
+notation alias "ℤRing" => integerRing
+
 instance integerRing.comm_ring
   shows CommRing(integerRing)
 proof

@@ -14,7 +14,7 @@ import { compute,
   orIntroLeft, orIntroRight, rationalClassCompute, refl, symm, trans, wellFoundedInduction,
   theorem, type Proof,
 } from "./proof.ts";
-import { CARRIER_ARGUMENT_FUNCTIONS, formatFormula, formatTerm, fromSuperscript, registerStructureMember, ringNumeralValue, structureMember, structureProjection as structureFieldSymbol, type CarrierNotation, type FunctionNotation, type OperationNotation, type PredicateNotation, type PrettyOptions, type RingNotation, type RingPiece, type ScopedArgument } from "./pretty.ts";
+import { CARRIER_ARGUMENT_FUNCTIONS, formatFormula, formatTerm, fromSuperscript, isLabelledPostfixToken, registerStructureMember, ringNumeralValue, structureMember, structureProjection as structureFieldSymbol, type CarrierNotation, type FunctionNotation, type OperationNotation, type PredicateNotation, type PrettyOptions, type RingNotation, type RingPiece, type ScopedArgument } from "./pretty.ts";
 import { evaluateNative, nativeValueToTerm } from "./runtime.ts";
 import { InstanceResolutionError, InstanceResolutionLimitError, instancePredicates, prepareInstanceProver, prepareRefinementProver, proveRefinement, type InstanceProver, type InstanceSynthesisResult, type RefinementProver, forkTypeIndex, moveTypeIndex,
   functionValueSorts, isBindingPredicate, isTransparentPredicate, openGuardFact, proveClosedDisequality, proveLiteralDistinctnessGoal, refuteLiteralEquation, registerGuardPredicate,
@@ -1348,7 +1348,7 @@ export function elaborateModule(kernel: Kernel, source: string, options: Elabora
       // The forms beside the explicit six-tuple, `P := R[I]`, `Q := R ⧸ J`,
       // and `S := R ↾ T`, are the `register ring` declarations in scope.
       const ringForms = registrationTables(kernel, scope()).rings;
-      const expectedRing = (): string => "expected notation ring R := (A, add, zero, neg, mul, one)" +
+      const expectedRing = (): string => "expected notation ring R := (A, add, zero, neg, mul, one), or a bundled ring term with ring evidence" +
         (ringForms.size ? `, or a registered form: ${[...ringForms.keys()].map(token => `Q := ${ringFormSpelling(token)}`).join(", ")}` : "");
       if (!match) throw new SurfaceError(line.number, expectedRing());
       const binders = parseBinderGroups(sectionVariables().join(" "), line.number).binders;
@@ -1360,7 +1360,19 @@ export function elaborateModule(kernel: Kernel, source: string, options: Elabora
         : /^([\p{L}_][\p{L}\p{M}\p{N}_]*)\s*([^\s\p{L}\p{N}_(\[]+)\s*(.+)$/u.exec(match[2]!);
       const written = bracket ?? infix;
       let terms: Term[];
-      if (written) {
+      const tuple = match[2]!.startsWith("(") && match[2]!.endsWith(")") &&
+        splitTopLevel(match[2]!.slice(1, -1), ",").length > 1;
+      // A bundled ring term supplies the same six projections as an
+      // explicit tuple. Registered forms over separate pieces keep their
+      // existing expansion; a bracketed postfix belongs to the term parser.
+      const postfixConstruction = [...visibleInfixNotationGroups(kernel, scope(), line.number, "function", "postfix").keys()]
+        .some(token => match[2]!.endsWith(token));
+      const bundled = !tuple && (!written || postfixConstruction)
+        ? bundledRingScopeOfTerm(kernel, scope(), parseTerm(match[2]!, kernel, variables, line.number, scope()))
+        : undefined;
+      if (bundled) {
+        terms = RING_STRUCTURE_FIELDS.map(piece => bundled[piece]);
+      } else if (written) {
         const token = bracket ? "[]" : infix![2]!;
         const forms = ringForms.get(token);
         if (!forms) throw new SurfaceError(line.number, `${expectedRing()}; no ring form ${ringFormSpelling(token)} is registered in scope`);
@@ -2814,7 +2826,7 @@ function bundledRingScope(kernel: Kernel, scope: SurfaceScope, name: string, var
   const structure = record.structure!;
   // A variable under a local hypothesis, or a declared constant such as
   // `integerRing` under a closed instance `CommRing(integerRing)`.
-  const constant = variables.has(name) ? undefined : resolveOptional(name, scope, candidate => kernel.functions.get(candidate) === 0);
+  const constant = variables.has(name) ? undefined : resolveConstantNotation(kernel, scope, name);
   if (!variables.has(name) && !constant) return undefined;
   const receiver = constant ? app(constant) : v(name);
   const facts = constant ? closedInstanceFacts(kernel, scope)
@@ -2831,6 +2843,14 @@ function bundledRingScope(kernel: Kernel, scope: SurfaceScope, name: string, var
   return { name, carrier, add, zero, neg, mul, one, call1, call2 };
 }
 
+/** A declared constant, or its visible zero-argument notation alias. */
+function resolveConstantNotation(kernel: Kernel, scope: SurfaceScope, name: string): string | undefined {
+  const declared = resolveOptional(name, scope, candidate => kernel.functions.get(candidate) === 0);
+  if (declared) return declared;
+  const alias = visibleInfixNotationGroups(kernel, scope, scope.line ?? 0, "function", "alias").get(name)?.[0];
+  return alias && kernel.functions.get(alias.target) === 0 ? alias.target : undefined;
+}
+
 /**
  * The ring scope of a term built by the ring constructor, or by a
  * definition whose body is one, `polynomialRing(R, I)[2]`, or of a
@@ -2838,6 +2858,8 @@ function bundledRingScope(kernel: Kernel, scope: SurfaceScope, name: string, var
  * instance supplies its ring structure under the facts in scope.
  */
 function bundledRingScopeOfTerm(kernel: Kernel, scope: SurfaceScope, term: Term): RingNotation | undefined {
+  if (term.tag === "var") return bundledRingScope(kernel, scope, term.name, new Set([term.name]));
+  if (term.tag === "app" && term.args.length === 0) return bundledRingScope(kernel, scope, term.fn, new Set());
   const isRing = (item: SurfaceDatatypeRecord): boolean => item.structure!.fields.length === RING_STRUCTURE_FIELDS.length &&
     RING_STRUCTURE_FIELDS.every((field, index) => item.structure!.fields[index] === field);
   const value = structureValueOf(kernel, scope, term);
@@ -3128,7 +3150,10 @@ function elaborateNotation(
   // Superscript digits are punctuation here, so that ⁻¹ is a token, and so
   // are modifier letters, so that a postfix ᵀ or ᶜ is one.
   const modifierToken = fixity === "postfix" && /^(?:[^\p{L}\p{M}\p{Nd}\s_(),."]|\p{Lm})+$/u.test(token!);
-  if (fixity !== "numeral" && !indexedToken && !modifierToken && !/^[^\p{L}\p{M}\p{N}\s_(),."]+$/u.test(token!) &&
+  // A fixed bracketed label is a literal postfix token, not a bound
+  // variable or an argument: [[X]] and ⟦X⟧ can name unary constructions.
+  const labelledToken = fixity === "postfix" && isLabelledPostfixToken(token!);
+  if (fixity !== "numeral" && !indexedToken && !modifierToken && !labelledToken && !/^[^\p{L}\p{M}\p{N}\s_(),."]+$/u.test(token!) &&
       !(wordToken && (fixity === "infix" || fixity === "infixl" || fixity === "infixr"))) {
     throw new SurfaceError(line.number, "a notation token must be non-alphanumeric punctuation without whitespace, a modifier letter such as ᵀ for a postfix operator, or a word for an infix operator");
   }
@@ -14285,7 +14310,8 @@ function resolveProof(kernel: Kernel, rawName: string, line: number, scope: Surf
     : visibleInfixNotations(kernel, scope, line).get(rawName)?.target;
   const name = notationTarget ?? resolveOptional(symbol, scope, candidate =>
     kernel.theorems.has(candidate) || kernel.axioms.has(candidate) ||
-    kernel.definitions.has(candidate) || Boolean(definitionProperty(kernel, candidate)), affinity);
+    kernel.definitions.has(candidate) || Boolean(definitionProperty(kernel, candidate)), affinity) ??
+    resolveConstantNotation(kernel, scope, symbol);
   if (name) {
     if (kernel.theorems.has(name)) return theorem(name);
     if (kernel.axioms.has(name)) return axiom(name);
@@ -17052,7 +17078,7 @@ function resolveRules(kernel: Kernel, names: readonly string[], line: number, sc
     const notationTarget = visibleInfixNotations(kernel, scope, line).get(rawName)?.target;
     const name = notationTarget ?? resolveOptional(surfaceSymbol(rawName), scope, candidate =>
       kernel.definitions.has(candidate) || kernel.theorems.has(candidate) || kernel.axioms.has(candidate) ||
-      Boolean(definitionProperty(kernel, candidate)), true);
+      Boolean(definitionProperty(kernel, candidate)), true) ?? resolveConstantNotation(kernel, scope, rawName);
     if (!name) {
       const nearest = nearestName([...kernel.theorems.keys(), ...kernel.definitions.keys()], rawName);
       throw new SurfaceError(line, `unknown settle rule ${rawName}${nearest ? `; did you mean ${nearest}?` : ""}`);
@@ -17737,12 +17763,19 @@ function carrierBinderGuard(
 ): Formula | undefined {
   let structure: Term;
   if (SIMPLE_IDENTIFIER.test(binder.type)) {
-    if (!variables.has(binder.type)) return undefined;
-    structure = v(binder.type);
+    if (variables.has(binder.type)) structure = v(binder.type);
+    else {
+      const constant = resolveConstantNotation(kernel, scope, binder.type);
+      if (!constant) return undefined;
+      structure = app(constant);
+    }
   } else {
     // A binder typed by a structure value, `(p : polynomialRing(R, I))`,
-    // whose structure an instance supplies under the facts in scope.
-    if (!/^[\p{L}_][\p{L}\p{M}\p{N}_.]*\(.*\)$/u.test(binder.type)) return undefined;
+    // or a declared postfix construction, whose structure an instance
+    // supplies under the facts in scope.
+    if (!/^[\p{L}_][\p{L}\p{M}\p{N}_.]*\(.*\)$/u.test(binder.type) &&
+        ![...visibleInfixNotationGroups(kernel, scope, line, "function", "postfix").keys()]
+          .some(token => binder.type.endsWith(token))) return undefined;
     let term: Term;
     try { term = parseTerm(binder.type, kernel, variables, line, scope); }
     catch (error) {
@@ -21236,7 +21269,7 @@ function parseTerm(text: string, kernel: Kernel, variables: ReadonlySet<string>,
     const constantReceiver = access && !variables.has(access[0]!) && !boundVariables.has(access[0]!) &&
       !resolveOptional(surfaceSymbol(token.text), scope, candidate => kernel.functions.has(candidate) || kernel.predicates.has(candidate)) &&
       access.slice(1).every(field => visibleStructures(kernel, scope).some(item => structureHasMember(item, field)))
-      ? resolveOptional(access[0]!, scope, candidate => kernel.functions.get(candidate) === 0) : undefined;
+      ? resolveConstantNotation(kernel, scope, access[0]!) : undefined;
     if (access && (variables.has(access[0]!) || boundVariables.has(access[0]!) || constantReceiver)) {
       let receiver: Term = constantReceiver ? app(constantReceiver) : v(access[0]!);
       for (const field of access.slice(1)) {
@@ -21418,42 +21451,40 @@ function parseTerm(text: string, kernel: Kernel, variables: ReadonlySet<string>,
     }
     if (overrides.length) throw new SurfaceError(line, `implicit arguments for ${token.text} must be followed by an explicit argument list`);
     if (variables.has(token.text) || boundVariables.has(token.text)) return v(token.text);
+    const constantAlias = aliasGroups.get(rawSymbol)?.[0];
+    if (constantAlias && kernel.functions.get(constantAlias.target) === 0 &&
+        !resolveOptional(rawSymbol, scope, candidate => kernel.functions.get(candidate) === 0)) return app(constantAlias.target);
     const symbol = resolveOptional(rawSymbol, scope, candidate => kernel.functions.get(candidate) === 0 ||
       (scope.sectionDefinitions?.get(candidate)?.length ?? -1) === kernel.functions.get(candidate));
     if (symbol) return app(symbol, ...(scope.sectionDefinitions?.get(symbol) ?? []).map(name => v(name)));
     throw new SurfaceError(line, `unknown variable or constant ${token.text}`);
   };
-  const atom = (expected?: string): Term => {
-    let result = primary(expected);
-    // The numerals and scoped expressions of a constructed ring an instance
-    // supplies: polynomialRing(R, I)[2].
-    if (peek() === "[" && result.tag === "app" && result.args.length > 0) {
-      const ring = bundledRingScopeOfTerm(kernel, scope, result);
-      if (ring) {
-        take("[");
-        const start = tokens[cursor]!.offset;
-        let depth = 1;
-        while (cursor < tokens.length) {
-          const item = tokens[cursor]!;
-          if (item.text === "[") depth++;
-          if (item.text === "]") depth--;
-          if (!depth) {
-            result = parseTerm(text.slice(start, take("]").offset), kernel, variables, line,
-              { ...scope, ringAliases: scope.ringAliases ?? scope.rings, rings: [ring] });
-            break;
-          }
-          cursor++;
-        }
-        if (depth) throw new SurfaceError(line, `unclosed ring expression ${ring.name}[...]`);
-      }
-    }
-    return applied(result);
-  };
+  const atom = (expected?: string): Term => applied(primary(expected));
   // The application suffixes of a term, f(x), op(a, b), u[n], and M[i, j],
   // after an atom or after a postfix form such as f′ or f⁽ᵏ⁾.
   const applied = (base: Term): Term => {
     let result = base;
     while (peek() === "[" || peek() === "(") {
+      if (peek() === "[" && result.tag === "app" && result.args.length > 0) {
+        const ring = bundledRingScopeOfTerm(kernel, scope, result);
+        if (ring) {
+          const start = take("[").offset + 1;
+          let depth = 1;
+          while (cursor < tokens.length && depth) {
+            const item = tokens[cursor]!;
+            if (item.text === "[") depth++;
+            if (item.text === "]") depth--;
+            if (!depth) {
+              result = parseTerm(text.slice(start, take("]").offset), kernel, variables, line,
+                { ...scope, ringAliases: scope.ringAliases ?? scope.rings, rings: [ring] });
+              break;
+            }
+            cursor++;
+          }
+          if (depth) throw new SurfaceError(line, `unclosed ring expression ${ring.name}[...]`);
+          continue;
+        }
+      }
       if (peek() === "(") {
         take("(");
         const first = cursor;

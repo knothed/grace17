@@ -13,28 +13,25 @@ variable (R : Set)
 hypothesis comm : CommRing(R)
 
 section NumeratorNotation
-notation ring S := (Ring.carrier(powerSeriesRing(R)),
-  Ring.add(powerSeriesRing(R)), Ring.zero(powerSeriesRing(R)),
-  Ring.neg(powerSeriesRing(R)), Ring.mul(powerSeriesRing(R)),
-  Ring.one(powerSeriesRing(R)))
+notation ring S := R[[X]]
 
-def secondOrderDenominator : powerSeriesRing(R) :=
+def secondOrderDenominator : R[[X]] :=
   1 - seriesX(R) - seriesX(R) ^ 2
 
-def secondOrderNumerator (u v : R) : powerSeriesRing(R) :=
+def secondOrderNumerator (u v : R) : R[[X]] :=
   C(u) + C(R[v - u]) * seriesX(R)
 
 end NumeratorNotation
 
 -- This bridge is used by the coefficient interface during expansion.
 theorem secondOrderDenominator.expand
-  shows secondOrderDenominator(R) = Ring.one(powerSeriesRing(R)) -
+  shows secondOrderDenominator(R) = Ring.one(R[[X]]) -
     seriesX(R) - seriesX(R) ^ 2
 proof
   simp [secondOrderDenominator, Ring.sub, Ring.pow]
 
 theorem secondOrderDenominator.type
-  shows secondOrderDenominator(R) ∈ powerSeriesRing(R)
+  shows secondOrderDenominator(R) ∈ R[[X]]
 proof
   rw secondOrderDenominator.expand
   typecheck
@@ -50,7 +47,7 @@ proof
     (seriesX.coeff_other at R, 0 with *), seriesX.pow_coeff_other with *]
   ring
 
-theorem secondOrderDenominator.coeff_zero (a : powerSeriesRing(R))
+theorem secondOrderDenominator.coeff_zero (a : R[[X]])
   shows seriesCoeff(secondOrderDenominator(R) * a, 0) = seriesCoeff(a, 0)
 proof
   have first : (0:N) < 1 by arith
@@ -66,7 +63,7 @@ proof
     shift, seriesX.mul_pow_coeff_below with *]
   ring
 
-theorem secondOrderDenominator.coeff_one (a : powerSeriesRing(R))
+theorem secondOrderDenominator.coeff_one (a : R[[X]])
   shows seriesCoeff(secondOrderDenominator(R) * a, 1) =
     seriesCoeff(a, 1) - seriesCoeff(a, 0)
 proof
@@ -83,7 +80,7 @@ proof
     shift, seriesX.mul_pow_coeff_below with *]
   ring
 
-theorem secondOrderDenominator.coeff_step (a : powerSeriesRing(R), n : Nat)
+theorem secondOrderDenominator.coeff_step (a : R[[X]], n : Nat)
   shows seriesCoeff(secondOrderDenominator(R) * a, n + 2) =
     seriesCoeff(a, n + 2) - seriesCoeff(a, n + 1) - seriesCoeff(a, n)
 proof
@@ -131,7 +128,7 @@ proof
     seriesX.coeff_other with *, successor, seriesConstant.coeff_succ]
   ring
 
-theorem secondOrder.equation (a : powerSeriesRing(R), u v : R)
+theorem secondOrder.equation (a : R[[X]], u v : R)
   requires initialZero : seriesCoeff(a, 0) = u
   requires initialOne : seriesCoeff(a, 1) = v
   requires recurrence : ∀ n ∈ ℕ, seriesCoeff(a, n + 2) =
@@ -161,7 +158,7 @@ proof
       rw step
       ring
 
-theorem secondOrder.rational (a : powerSeriesRing(R), u v : R)
+theorem secondOrder.rational (a : R[[X]], u v : R)
   requires initialZero : seriesCoeff(a, 0) = u
   requires initialOne : seriesCoeff(a, 1) = v
   requires recurrence : ∀ n ∈ ℕ, seriesCoeff(a, n + 2) =

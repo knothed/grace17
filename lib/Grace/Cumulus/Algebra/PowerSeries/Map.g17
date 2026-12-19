@@ -121,20 +121,20 @@ proof
       (seriesOne.coeff_succ at S, k with *)]
     exact RingHom.map_zero with *
 
-defgraph powerSeriesMap (a ∈ Ring.carrier(powerSeriesRing(R))) :
-    Ring.carrier(powerSeriesRing(S)) := seriesMap(R, S, h, a)
+defgraph powerSeriesMap (a ∈ Ring.carrier(R[[X]])) :
+    Ring.carrier(S[[X]]) := seriesMap(R, S, h, a)
 proof
   have series := powerSeriesRing.mem_iff.forward with *
   have mapped := seriesMap.mem with *
   exact powerSeriesRing.mem_iff.backward with mapped
 
 theorem powerSeriesMap.hom
-  shows powerSeriesMap(R, S, h) : powerSeriesRing(R) →+* powerSeriesRing(S)
+  shows powerSeriesMap(R, S, h) : R[[X]] →+* S[[X]]
 proof
   have sourceRing := powerSeriesRing.comm_ring at R with *
   have targetRing := powerSeriesRing.comm_ring at S with *
   have function := powerSeriesMap.function at R, S, h with *
-  have additive : ∀ a b ∈ powerSeriesRing(R),
+  have additive : ∀ a b ∈ R[[X]],
       powerSeriesMap(R, S, h)(a + b) =
       powerSeriesMap(R, S, h)(a) + powerSeriesMap(R, S, h)(b)
     intros a ha b hb
@@ -150,7 +150,7 @@ proof
       (powerSeriesRing.add_apply at R, a, b with *),
       (powerSeriesRing.add_apply at S, seriesMap(R, S, h, a), seriesMap(R, S, h, b) with *)]
     exact seriesMap.add with *
-  have multiplicative : ∀ a b ∈ powerSeriesRing(R),
+  have multiplicative : ∀ a b ∈ R[[X]],
       powerSeriesMap(R, S, h)(a * b) =
       powerSeriesMap(R, S, h)(a) * powerSeriesMap(R, S, h)(b)
     intros a ha b hb
@@ -166,10 +166,10 @@ proof
       (powerSeriesRing.mul_apply at R, a, b with *),
       (powerSeriesRing.mul_apply at S, seriesMap(R, S, h, a), seriesMap(R, S, h, b) with *)]
     exact seriesMap.mul with *
-  have unital : powerSeriesMap(R, S, h)(Ring.one(powerSeriesRing(R))) =
-      Ring.one(powerSeriesRing(S))
-    have one := Ring.one_mem at powerSeriesRing(R) with *
-    rw [(powerSeriesMap.value at R, S, h, Ring.one(powerSeriesRing(R)) with *),
+  have unital : powerSeriesMap(R, S, h)(Ring.one(R[[X]])) =
+      Ring.one(S[[X]])
+    have one := Ring.one_mem at R[[X]] with *
+    rw [(powerSeriesMap.value at R, S, h, Ring.one(R[[X]]) with *),
       (powerSeriesRing.one at R), (powerSeriesRing.one at S)]
     exact seriesMap.one with *
   exact RingHom.mk with *

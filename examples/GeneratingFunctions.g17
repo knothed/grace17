@@ -9,10 +9,7 @@ import Grace.Cumulus.Combinatorics.GeneratingFunctions
 
 -- Select the series ring once; numerals then denote constant series.
 section IntegerSeries
-notation ring S := (Ring.carrier(powerSeriesRing(integerRing)),
-  Ring.add(powerSeriesRing(integerRing)), Ring.zero(powerSeriesRing(integerRing)),
-  Ring.neg(powerSeriesRing(integerRing)), Ring.mul(powerSeriesRing(integerRing)),
-  Ring.one(powerSeriesRing(integerRing)))
+notation ring S := ℤRing[[X]]
 
 theorem fibonacci_rational
   shows fibonacciSeries = X * (1 - X - X ^ 2)⁻¹
@@ -36,7 +33,7 @@ section Recurrences
 variable (R : Set)
 hypothesis comm : CommRing(R)
 
-theorem arbitrary_start (a : powerSeriesRing(R), u v : R)
+theorem arbitrary_start (a : R[[X]], u v : R)
   requires initialZero : seriesCoeff(a, 0) = u
   requires initialOne : seriesCoeff(a, 1) = v
   requires recurrence : ∀ n ∈ ℕ, seriesCoeff(a, n + 2) =

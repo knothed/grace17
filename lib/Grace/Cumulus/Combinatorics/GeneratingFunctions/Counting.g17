@@ -18,7 +18,7 @@ proof
 
 instance countingSeries.ring_mem (a : Set)
   requires sequence : a : ℕ → ℕ
-  shows countingSeries(a) ∈ powerSeriesRing(integerRing)
+  shows countingSeries(a) ∈ ℤRing[[X]]
 proof
   have function := countingSeries.function at a with *
   rw ← integerRing.carrier at function

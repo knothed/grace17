@@ -11,7 +11,7 @@ section Rings
 variable (R : Set)
 hypothesis comm : CommRing(R)
 
-defunique truncateCoefficient (a : powerSeriesRing(R), r n : Nat)
+defunique truncateCoefficient (a : R[[X]], r n : Nat)
     (value ∈ R.carrier) :=
   (n < r → value = seriesCoeff(a, n)) ∧ (r ≤ n → value = R.zero)
 proof
@@ -52,15 +52,15 @@ proof
   have selected := truncateCoefficient.selected at R, a, r, n with *
   exact selected.left
 
-instance seriesTruncate.ring_mem (a : powerSeriesRing(R), r : Nat)
-  shows seriesTruncate(R, a, r) ∈ powerSeriesRing(R)
+instance seriesTruncate.ring_mem (a : R[[X]], r : Nat)
+  shows seriesTruncate(R, a, r) ∈ R[[X]]
 proof
   have series := powerSeriesRing.mem_iff.forward with *
   have sequence := seriesTruncate.function at R, a, r with *
   exact powerSeriesRing.mem_iff.backward with
     (powerSeries.mem_iff.backward with sequence)
 
-theorem seriesTruncate.coeff_below (a : powerSeriesRing(R), r n : Nat)
+theorem seriesTruncate.coeff_below (a : R[[X]], r n : Nat)
   requires below : n < r
   shows seriesCoeff(seriesTruncate(R, a, r), n) = seriesCoeff(a, n)
 proof
@@ -72,7 +72,7 @@ proof
   have equal := selected.right.left with below
   simpa [seriesCoeff] using equal
 
-theorem seriesTruncate.coeff_ge (a : powerSeriesRing(R), r n : Nat)
+theorem seriesTruncate.coeff_ge (a : R[[X]], r n : Nat)
   requires above : r ≤ n
   shows seriesCoeff(seriesTruncate(R, a, r), n) = R.zero
 proof
@@ -83,7 +83,7 @@ proof
   rw seriesTruncate.value
   exact selected.right.right with above
 
-theorem seriesMul.coeff_congr (q a b : powerSeriesRing(R), n : Nat)
+theorem seriesMul.coeff_congr (q a b : R[[X]], n : Nat)
   requires agree : ∀ i ∈ succ(n), seriesCoeff(a, i) = seriesCoeff(b, i)
   shows seriesCoeff(a * q, n) = seriesCoeff(b * q, n)
 proof
@@ -105,7 +105,7 @@ proof
   rw [powerSeriesRing.coeff_mul, powerSeriesRing.coeff_mul]
   exact finiteRingSum.congr with *
 
-theorem seriesTruncate.mul_coeff (q a : powerSeriesRing(R), r n : Nat)
+theorem seriesTruncate.mul_coeff (q a : R[[X]], r n : Nat)
   requires below : n < r
   shows seriesCoeff(seriesTruncate(R, a, r) * q, n) =
     seriesCoeff(a * q, n)
@@ -117,7 +117,7 @@ proof
   have smaller : i < r by arith
   exact seriesTruncate.coeff_below with *
 
-theorem seriesMul.prefix_cancel (q a b : powerSeriesRing(R), r : Nat)
+theorem seriesMul.prefix_cancel (q a b : R[[X]], r : Nat)
   requires unit : seriesCoeff(q, 0) = R.one
   requires products : ∀ n ∈ r,
     seriesCoeff(a * q, n) = seriesCoeff(b * q, n)

@@ -410,7 +410,8 @@ finite-basis theorem, and field theory through integral extensions,
 Zariski's lemma, and the Nullstellensatz. Almost all of this is in ZF.
 
 `Algebra.PowerSeries` provides the formal power series ring
-`powerSeriesRing(R)` over a commutative ring. Its carrier `powerSeries(R)`
+`R[[X]]` (also `R⟦X⟧`), the structure `powerSeriesRing(R)`, over a
+commutative ring. Its carrier `powerSeries(R)`
 consists of coefficient sequences indexed by the natural numbers.
 Coefficient extensionality,
 finite Cauchy multiplication, monomial shifts, finite sums and recursive
@@ -435,6 +436,9 @@ ring unit. Its laws require `RingUnit`; for a series with constant
 coefficient one, `seriesUnit.inverse` identifies it with the recursive
 inverse. `C(c)` embeds a coefficient as a constant series. A scoped series
 ring interprets numerals as constant series.
+The short structure names are `ℤRing`, `ℝField`, and `ℂField` for the
+integer ring and the real and complex fields. A section selects the series
+operations with `notation ring S := ℤRing[[X]]`.
 With `X` naming its indeterminate, the Lucas statement reads
 `lucasSeries = (2 - X) * (1 - X - X ^ 2)⁻¹`.
 `Real.FormalPowerSeries` supplies the coefficientwise integer-to-real

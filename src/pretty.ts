@@ -8,6 +8,11 @@ import { freeTermVariables, naturalValue, substituteTerm, termCanonical, termEqu
 /** The pieces a ring scope names: `R.carrier`, `R.add`, `R.zero`, `R.neg`, `R.mul`, `R.one`. */
 export type RingPiece = "carrier" | "add" | "zero" | "neg" | "mul" | "one";
 
+/** A fixed label naming a unary construction, rather than a term argument. */
+export function isLabelledPostfixToken(token: string): boolean {
+  return /^(?:\[\[[\p{L}][\p{L}\p{M}\p{N}]*\]\]|⟦[\p{L}][\p{L}\p{M}\p{N}]*⟧)$/u.test(token);
+}
+
 /**
  * One argument of the target of a `notation scoped` form: a written
  * parameter passed through, or a piece of a parameter that names a ring
@@ -802,8 +807,11 @@ function rawTermNotation(term: Extract<Term, { readonly tag: "app" }>, options?:
       : notation.fixity === "postfix" ? operands === (notation.token.includes("_") ? 2 : 1) : operands === 2;
     // Prefer a complete numeral value over a less specific operation
     // pattern, and a Unicode token over an ASCII spelling of the same one.
+    // Fixed labelled postfix forms retain the first declared spelling.
+    const labelled = notation.fixity === "postfix" && isLabelledPostfixToken(notation.token) &&
+      selected?.fixity === "postfix" && isLabelledPostfixToken(selected.token);
     if (matches && (!selected || leading.length > (selected.leadingArguments?.length ?? 0) ||
-        (leading.length === (selected.leadingArguments?.length ?? 0) && !/[^\x00-\x7f]/u.test(selected.token) && /[^\x00-\x7f]/u.test(notation.token)))) selected = notation;
+        (leading.length === (selected.leadingArguments?.length ?? 0) && !labelled && !/[^\x00-\x7f]/u.test(selected.token) && /[^\x00-\x7f]/u.test(notation.token)))) selected = notation;
   }
   return selected;
 }

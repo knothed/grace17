@@ -11,39 +11,39 @@ section Rings
 variable (R : Set)
 hypothesis comm : CommRing(R)
 
-theorem secondOrder.partial_sum_series (a : powerSeriesRing(R))
+theorem secondOrder.partial_sum_series (a : R[[X]])
   requires equation : secondOrderDenominator(R) * a = seriesX(R)
   shows seriesX(R) ^ 2 *
       (a * seriesGeometric(R, R.one) + seriesGeometric(R, R.one)) =
     a - seriesX(R)
 proof
-  have geometric : (Ring.one(powerSeriesRing(R)) - seriesX(R)) *
-      seriesGeometric(R, R.one) = Ring.one(powerSeriesRing(R))
+  have geometric : (Ring.one(R[[X]]) - seriesX(R)) *
+      seriesGeometric(R, R.one) = Ring.one(R[[X]])
     unfold seriesX
     exact seriesGeometric.mul with *
-  have unit : seriesCoeff(Ring.one(powerSeriesRing(R)) - seriesX(R), 0) = R.one
+  have unit : seriesCoeff(Ring.one(R[[X]]) - seriesX(R), 0) = R.one
     have positive : (0:N) < 1 by arith
     unfold seriesX
     exact seriesMonomial.denominator_constant with *
   have first : (seriesX(R) ^ 2 *
       (a * seriesGeometric(R, R.one) + seriesGeometric(R, R.one))) *
-      (Ring.one(powerSeriesRing(R)) - seriesX(R)) =
-      seriesX(R) ^ 2 * (a + Ring.one(powerSeriesRing(R)))
+      (Ring.one(R[[X]]) - seriesX(R)) =
+      seriesX(R) ^ 2 * (a + Ring.one(R[[X]]))
     have rearrange : (seriesX(R) ^ 2 *
         (a * seriesGeometric(R, R.one) + seriesGeometric(R, R.one))) *
-        (Ring.one(powerSeriesRing(R)) - seriesX(R)) =
-        (seriesX(R) ^ 2 * (a + Ring.one(powerSeriesRing(R)))) *
-          ((Ring.one(powerSeriesRing(R)) - seriesX(R)) *
+        (Ring.one(R[[X]]) - seriesX(R)) =
+        (seriesX(R) ^ 2 * (a + Ring.one(R[[X]]))) *
+          ((Ring.one(R[[X]]) - seriesX(R)) *
             seriesGeometric(R, R.one)) by ring
     rw [rearrange, geometric]
     ring
   have second : (a - seriesX(R)) *
-      (Ring.one(powerSeriesRing(R)) - seriesX(R)) =
-      seriesX(R) ^ 2 * (a + Ring.one(powerSeriesRing(R)))
+      (Ring.one(R[[X]]) - seriesX(R)) =
+      seriesX(R) ^ 2 * (a + Ring.one(R[[X]]))
     linear_combination equation
   exact recurrence.unique with unit, first, second
 
-theorem secondOrder.partial_sum_coeff (a : powerSeriesRing(R), n : Nat)
+theorem secondOrder.partial_sum_coeff (a : R[[X]], n : Nat)
   requires equation : secondOrderDenominator(R) * a = seriesX(R)
   shows seriesCoeff(a * seriesGeometric(R, R.one), n) + R.one =
     seriesCoeff(a, n + 2)

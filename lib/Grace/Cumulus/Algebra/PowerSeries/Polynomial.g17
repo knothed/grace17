@@ -29,21 +29,19 @@ section Rings
 variable (R : Set)
 hypothesis comm : CommRing(R)
 notation ring K := (R.carrier, R.add, R.zero, R.neg, R.mul, R.one)
-notation ring S := (Ring.carrier(powerSeriesRing(R)), Ring.add(powerSeriesRing(R)),
-  Ring.zero(powerSeriesRing(R)), Ring.neg(powerSeriesRing(R)),
-  Ring.mul(powerSeriesRing(R)), Ring.one(powerSeriesRing(R)))
+notation ring S := R[[X]]
 notation ring P := K[{0}]
 notation ring Q := S[{0}]
 
 defgraph polynomialSeriesCharacter (m ∈ monomials({0})) :
-    Ring.carrier(powerSeriesRing(R)) := seriesMonomial(R, R.one, m(0))
+    Ring.carrier(R[[X]]) := seriesMonomial(R, R.one, m(0))
 proof
   have index := singleton.self at 0
   have degree := monomials.exponent at {0}, m, 0 with *
   exact seriesMonomial.ring_mem with *
 
 theorem polynomialSeriesCharacter.character
-  shows MonomialCharacter({0}, Ring.carrier(powerSeriesRing(R)), Ring.mul(powerSeriesRing(R)), Ring.one(powerSeriesRing(R)),
+  shows MonomialCharacter({0}, Ring.carrier(R[[X]]), Ring.mul(R[[X]]), Ring.one(R[[X]]),
     polynomialSeriesCharacter(R))
 proof
   have function := polynomialSeriesCharacter.function at R with *
@@ -51,7 +49,7 @@ proof
   have index := singleton.self at 0
   have unit := monomialOne.member at {0}
   have unitValue := monomialOne.value at {0}, 0 with *
-  have unital : polynomialSeriesCharacter(R)(monomialOne({0})) = Ring.one(powerSeriesRing(R))
+  have unital : polynomialSeriesCharacter(R)(monomialOne({0})) = Ring.one(R[[X]])
     rw [(polynomialSeriesCharacter.value at R, monomialOne({0}) with *),
       unitValue, powerSeriesRing.one]
     simp [seriesOne, seriesConstant]
@@ -74,31 +72,31 @@ proof
 -- First map coefficients to constant series, then evaluate the monomial
 -- character m ↦ X^(m(0)) using the existing polynomial evaluation engine.
 def polynomialToSeries : Set :=
-  compose(polynomialEvaluate({0}, Ring.carrier(powerSeriesRing(R)),
-      Ring.add(powerSeriesRing(R)), Ring.zero(powerSeriesRing(R)),
-      Ring.neg(powerSeriesRing(R)), Ring.mul(powerSeriesRing(R)),
-      Ring.one(powerSeriesRing(R)), polynomialSeriesCharacter(R)),
+  compose(polynomialEvaluate({0}, Ring.carrier(R[[X]]),
+      Ring.add(R[[X]]), Ring.zero(R[[X]]),
+      Ring.neg(R[[X]]), Ring.mul(R[[X]]),
+      Ring.one(R[[X]]), polynomialSeriesCharacter(R)),
     polynomialMap({0}, K, S, seriesConstantHom(R)),
-    polynomials({0}, R.carrier, R.zero), polynomials({0}, Ring.carrier(powerSeriesRing(R)), Ring.zero(powerSeriesRing(R))), Ring.carrier(powerSeriesRing(R)))
+    polynomials({0}, R.carrier, R.zero), polynomials({0}, Ring.carrier(R[[X]]), Ring.zero(R[[X]])), Ring.carrier(R[[X]]))
 
 theorem polynomialToSeries.parts
   shows IsRingHom(polynomialToSeries(R), P, S)
 proof
   have source := CommRing.parts with comm
-  have target := CommRing.parts at powerSeriesRing(R) with *
+  have target := CommRing.parts at R[[X]] with *
   have constants := seriesConstantHom.hom with *
   have coefficientHom := RingHom.parts with constants
   have character := polynomialSeriesCharacter.character with *
   have mapped := polynomialMap.hom at {0}, R.carrier, R.add, R.zero,
-    R.neg, R.mul, R.one, Ring.carrier(powerSeriesRing(R)), Ring.add(powerSeriesRing(R)), Ring.zero(powerSeriesRing(R)), Ring.neg(powerSeriesRing(R)), Ring.mul(powerSeriesRing(R)), Ring.one(powerSeriesRing(R)),
+    R.neg, R.mul, R.one, Ring.carrier(R[[X]]), Ring.add(R[[X]]), Ring.zero(R[[X]]), Ring.neg(R[[X]]), Ring.mul(R[[X]]), Ring.one(R[[X]]),
     seriesConstantHom(R) with *
-  have evaluated := polynomialEvaluate.hom at {0}, Ring.carrier(powerSeriesRing(R)), Ring.add(powerSeriesRing(R)),
-    Ring.zero(powerSeriesRing(R)), Ring.neg(powerSeriesRing(R)), Ring.mul(powerSeriesRing(R)), Ring.one(powerSeriesRing(R)), polynomialSeriesCharacter(R) with *
+  have evaluated := polynomialEvaluate.hom at {0}, Ring.carrier(R[[X]]), Ring.add(R[[X]]),
+    Ring.zero(R[[X]]), Ring.neg(R[[X]]), Ring.mul(R[[X]]), Ring.one(R[[X]]), polynomialSeriesCharacter(R) with *
   unfold polynomialToSeries
   exact IsRingHom.compose with evaluated, mapped
 
 theorem polynomialToSeries.hom
-  shows polynomialToSeries(R) : polynomialRing(R, {0}) →+* powerSeriesRing(R)
+  shows polynomialToSeries(R) : polynomialRing(R, {0}) →+* R[[X]]
 proof
   have target := powerSeriesRing.comm_ring at R with *
   have parts := polynomialToSeries.parts at R with *
@@ -111,7 +109,7 @@ theorem polynomialToSeries.term (c m : Set)
     seriesMonomial(R, c, m(0))
 proof
   have source := CommRing.parts with comm
-  have target := CommRing.parts at powerSeriesRing(R) with *
+  have target := CommRing.parts at R[[X]] with *
   have constants := seriesConstantHom.hom with *
   have coefficientHom := RingHom.parts with constants
   have character := polynomialSeriesCharacter.function at R with *
@@ -119,17 +117,17 @@ proof
   have degree := monomials.exponent with *
   have polynomial := polynomialTerm.member at {0}, R.carrier, R.zero, c, m with *
   have mapped := polynomialMap.hom at {0}, R.carrier, R.add, R.zero,
-    R.neg, R.mul, R.one, Ring.carrier(powerSeriesRing(R)), Ring.add(powerSeriesRing(R)), Ring.zero(powerSeriesRing(R)), Ring.neg(powerSeriesRing(R)), Ring.mul(powerSeriesRing(R)), Ring.one(powerSeriesRing(R)),
+    R.neg, R.mul, R.one, Ring.carrier(R[[X]]), Ring.add(R[[X]]), Ring.zero(R[[X]]), Ring.neg(R[[X]]), Ring.mul(R[[X]]), Ring.one(R[[X]]),
     seriesConstantHom(R) with *
   have mapFunction := IsRingHom.function with mapped
-  have evalFunction := polynomialEvaluate.function at {0}, Ring.carrier(powerSeriesRing(R)),
-    Ring.add(powerSeriesRing(R)), Ring.zero(powerSeriesRing(R)), Ring.neg(powerSeriesRing(R)), Ring.mul(powerSeriesRing(R)), Ring.one(powerSeriesRing(R)), polynomialSeriesCharacter(R) with *
+  have evalFunction := polynomialEvaluate.function at {0}, Ring.carrier(R[[X]]),
+    Ring.add(R[[X]]), Ring.zero(R[[X]]), Ring.neg(R[[X]]), Ring.mul(R[[X]]), Ring.one(R[[X]]), polynomialSeriesCharacter(R) with *
   have term := polynomialMap.term at {0}, R.carrier, R.add, R.zero, R.neg,
-    R.mul, R.one, Ring.carrier(powerSeriesRing(R)), Ring.add(powerSeriesRing(R)), Ring.zero(powerSeriesRing(R)), Ring.neg(powerSeriesRing(R)), Ring.mul(powerSeriesRing(R)), Ring.one(powerSeriesRing(R)),
+    R.mul, R.one, Ring.carrier(R[[X]]), Ring.add(R[[X]]), Ring.zero(R[[X]]), Ring.neg(R[[X]]), Ring.mul(R[[X]]), Ring.one(R[[X]]),
     seriesConstantHom(R), c, m with *
   have image := RingHom.map_mem with constants, coefficient
-  have evaluated := polynomialEvaluate.term at {0}, Ring.carrier(powerSeriesRing(R)), Ring.add(powerSeriesRing(R)),
-    Ring.zero(powerSeriesRing(R)), Ring.neg(powerSeriesRing(R)), Ring.mul(powerSeriesRing(R)), Ring.one(powerSeriesRing(R)), polynomialSeriesCharacter(R),
+  have evaluated := polynomialEvaluate.term at {0}, Ring.carrier(R[[X]]), Ring.add(R[[X]]),
+    Ring.zero(R[[X]]), Ring.neg(R[[X]]), Ring.mul(R[[X]]), Ring.one(R[[X]]), polynomialSeriesCharacter(R),
     seriesConstantHom(R)(c), m with *
   have constant := seriesConstant.ring_mem at R, c with *
   have monomialSeries := seriesMonomial.ring_mem at R, R.one, m(0) with *
@@ -243,12 +241,12 @@ proof
 
 theorem polynomialToSeries.injective
   shows InjectiveBetween(polynomialToSeries(R),
-    Ring.carrier(polynomialRing(R, {0})), Ring.carrier(powerSeriesRing(R)))
+    Ring.carrier(polynomialRing(R, {0})), Ring.carrier(R[[X]]))
 proof
   have hom := polynomialToSeries.hom with *
   have parts := polynomialToSeries.parts with *
   have function : polynomialToSeries(R) : Ring.carrier(polynomialRing(R, {0})) →
-      Ring.carrier(powerSeriesRing(R))
+      Ring.carrier(R[[X]])
     rw polynomialRing.carrierOf
     exact IsRingHom.function with parts
   apply Injective.of_pointwise with function

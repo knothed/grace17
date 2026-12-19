@@ -453,6 +453,22 @@ that is a sum, `(2 * n + 1) choose k`, whatever the precedences allow.
 without introducing a new symbol or an unfolding step; a variable of the
 same name in scope still denotes the variable.
 
+Aliases may also name constants: `notation alias "ℤRing" => integerRing`
+makes `ℤRing` the existing bundled ring, including in `ℤRing.carrier`,
+`ℤRing[1 + 0]`, and `simp [ℤRing]`. A local variable of the same name keeps
+its meaning. The aliases `ℤRing`, `ℝField`, and `ℂField` are declared in
+`Algebra.Ring.Integer`, `Real.FieldNotation`, and `Complex.FieldNotation`.
+The symbols `ℤ`, `ℝ`, and `ℂ` retain their meaning as carriers.
+
+A postfix token may be a fixed bracketed label. `Algebra.PowerSeries.Ring`
+declares `notation postfix 95 "[[X]]" => powerSeriesRing` and the equivalent
+`⟦X⟧` form. Thus `R[[X]]` and `R⟦X⟧` denote the bundled formal power series
+ring, and `(a : ℤRing[[X]])` binds an element of its carrier. Fixed labelled
+postfix forms print using the first declared spelling, here `[[X]]`. The
+label `X` is literal in this notation; it neither binds a variable nor
+changes the ring's representation. A series indeterminate is still named
+separately, for example `def X : ℤRing[[X]] := seriesX(ℤRing)`.
+
 ### Coercions
 
 A sort may be read into another where the position asks for it. Cumulus
@@ -1296,6 +1312,17 @@ with `R[expression]` to disambiguate, polynomial rings, quotients, and
 restrictions are named `R[I]`, `P ⧸ J`, and `R ↾ T`, and a scope name stands
 for its pieces in `IsField(R)`, `IsMaximalIdeal(P, M)`, or
 `IsRingHom(e, P, R)`.
+A bundled ring term can also supply the scope directly:
+
+```g17 fragment
+notation ring S := ℤRing[[X]]
+```
+
+This selects its carrier and five operation fields. It requires the ring
+structure to be supplied by the hypotheses or instances in scope. Outside
+such a section, `ℤRing[[X]][a * b + 1]` explicitly selects series operations,
+whereas `ℤRing[c * d + 1]` selects coefficient operations.
+
 The declaration adds no hypotheses, axioms, or kernel operations. See
 [ring scopes over separate pieces](algebra.md#ring-scopes-over-separate-pieces).
 The forms `R[I]`, `P ⧸ J`, and `R ↾ T` are not built in: each is a

@@ -20,7 +20,7 @@ proof
   exact singleValue.closed with *
 
 instance seriesSpacedGeometric.ring_mem (j : Nat)
-  shows seriesSpacedGeometric(R, j) ∈ powerSeriesRing(R)
+  shows seriesSpacedGeometric(R, j) ∈ R[[X]]
 proof
   have sequence := seriesSpacedGeometric.function at R, j with *
   exact powerSeriesRing.mem_iff.backward with
@@ -95,8 +95,8 @@ proof
 
 theorem seriesSpacedGeometric.mul (j : Nat)
   requires positive : 0 < j
-  shows (Ring.one(powerSeriesRing(R)) - seriesX(R) ^ j) *
-    seriesSpacedGeometric(R, j) = Ring.one(powerSeriesRing(R))
+  shows (Ring.one(R[[X]]) - seriesX(R) ^ j) *
+    seriesSpacedGeometric(R, j) = Ring.one(R[[X]])
 proof
   apply powerSeriesRing.ext
   intros n hn
@@ -128,29 +128,29 @@ proof
 
 theorem seriesSpacedGeometric.inverse (j : Nat)
   requires positive : 0 < j
-  shows (Ring.one(powerSeriesRing(R)) - seriesX(R) ^ j)⁻¹ = seriesSpacedGeometric(R, j)
+  shows (Ring.one(R[[X]]) - seriesX(R) ^ j)⁻¹ = seriesSpacedGeometric(R, j)
 proof
   have one := Ring.one_mem at R with *
-  have constant : seriesCoeff(Ring.one(powerSeriesRing(R)) - seriesX(R) ^ j, 0) = R.one
+  have constant : seriesCoeff(Ring.one(R[[X]]) - seriesX(R) ^ j, 0) = R.one
     rw seriesX.pow
     exact seriesMonomial.denominator_constant with *
   have unit := seriesUnit.of_constant_one with *
   have product : seriesSpacedGeometric(R, j) *
-      (Ring.one(powerSeriesRing(R)) - seriesX(R) ^ j) = Ring.one(powerSeriesRing(R))
+      (Ring.one(R[[X]]) - seriesX(R) ^ j) = Ring.one(R[[X]])
     have commute : seriesSpacedGeometric(R, j) *
-        (Ring.one(powerSeriesRing(R)) - seriesX(R) ^ j) =
-        (Ring.one(powerSeriesRing(R)) - seriesX(R) ^ j) *
+        (Ring.one(R[[X]]) - seriesX(R) ^ j) =
+        (Ring.one(R[[X]]) - seriesX(R) ^ j) *
           seriesSpacedGeometric(R, j) by ring
     rw commute
     exact seriesSpacedGeometric.mul with *
   exact unitInverse.eq_of_mul with unit, product
 
 theorem seriesSpacedGeometric.finite (j d : Nat)
-  shows (Ring.one(powerSeriesRing(R)) - seriesX(R) ^ j) *
-    geometricSum(powerSeriesRing(R), seriesX(R) ^ j, d) =
-      Ring.one(powerSeriesRing(R)) - seriesX(R) ^ (d * j)
+  shows (Ring.one(R[[X]]) - seriesX(R) ^ j) *
+    geometricSum(R[[X]], seriesX(R) ^ j, d) =
+      Ring.one(R[[X]]) - seriesX(R) ^ (d * j)
 proof
-  have geometric := geometricSum.mul at powerSeriesRing(R), seriesX(R) ^ j, d with *
+  have geometric := geometricSum.mul at R[[X]], seriesX(R) ^ j, d with *
   have degree : j * d = d * j by ring
   rwa [← Ring.pow_mul, degree] at geometric
 

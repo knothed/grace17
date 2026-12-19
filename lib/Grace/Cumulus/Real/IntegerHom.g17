@@ -6,7 +6,7 @@
 
 module Grace.Cumulus.Real.IntegerHom
 import Integer
-import Field
+import FieldNotation
 import Algebra.Ring.Integer
 
 defgraph integerRealHom (z ∈ Ring.carrier(integerRing)) : Ring.carrier(realRing) :=

@@ -13,12 +13,12 @@ variable (R : Set)
 hypothesis comm : CommRing(R)
 
 theorem powerSeriesRing.mem_iff (a : Set)
-  shows a ∈ powerSeriesRing(R) ↔ a ∈ powerSeries(R)
+  shows a ∈ R[[X]] ↔ a ∈ powerSeries(R)
 proof
   rw powerSeriesRing.carrier
   tauto
 
-theorem powerSeriesRing.add_apply (a b : powerSeriesRing(R))
+theorem powerSeriesRing.add_apply (a b : R[[X]])
   shows a + b = seriesAdd(R, a, b)
 proof
   have memberA := powerSeriesRing.mem_iff.forward at R, a with *
@@ -26,7 +26,7 @@ proof
   rw powerSeriesRing.add
   exact seriesAddition.apply with *
 
-theorem powerSeriesRing.mul_apply (a b : powerSeriesRing(R))
+theorem powerSeriesRing.mul_apply (a b : R[[X]])
   shows a * b = seriesMul(R, a, b)
 proof
   have memberA := powerSeriesRing.mem_iff.forward at R, a with *
@@ -34,20 +34,20 @@ proof
   rw powerSeriesRing.mul
   exact seriesMultiplication.apply with *
 
-theorem powerSeriesRing.neg_apply (a : powerSeriesRing(R))
+theorem powerSeriesRing.neg_apply (a : R[[X]])
   shows -a = seriesNeg(R, a)
 proof
   have memberA := powerSeriesRing.mem_iff.forward with *
   rw powerSeriesRing.neg
   exact seriesNegation.value with *
 
-instance powerSeriesRing.coeff_mem (a : powerSeriesRing(R), n : Nat)
+instance powerSeriesRing.coeff_mem (a : R[[X]], n : Nat)
   shows seriesCoeff(a, n) ∈ R
 proof
   have series := powerSeriesRing.mem_iff.forward with *
   exact seriesCoeff.mem with *
 
-theorem powerSeriesRing.ext (a b : powerSeriesRing(R))
+theorem powerSeriesRing.ext (a b : R[[X]])
   requires coefficients : ∀ n ∈ ℕ, seriesCoeff(a, n) = seriesCoeff(b, n)
   shows a = b
 proof
@@ -55,7 +55,7 @@ proof
   have second := powerSeriesRing.mem_iff.forward at R, b with *
   exact powerSeries.ext with *
 
-theorem powerSeriesRing.coeff_add (a b : powerSeriesRing(R), n : Nat)
+theorem powerSeriesRing.coeff_add (a b : R[[X]], n : Nat)
   shows seriesCoeff(a + b, n) = seriesCoeff(a, n) + seriesCoeff(b, n)
 proof
   have first := powerSeriesRing.mem_iff.forward at R, a with *
@@ -63,7 +63,7 @@ proof
   rw powerSeriesRing.add_apply
   exact seriesAdd.coeff with *
 
-theorem powerSeriesRing.coeff_neg (a : powerSeriesRing(R), n : Nat)
+theorem powerSeriesRing.coeff_neg (a : R[[X]], n : Nat)
   shows seriesCoeff(-a, n) = -seriesCoeff(a, n)
 proof
   have series := powerSeriesRing.mem_iff.forward with *
@@ -71,12 +71,12 @@ proof
   exact seriesNeg.coeff with *
 
 theorem powerSeriesRing.coeff_zero (n : Nat)
-  shows seriesCoeff(Ring.zero(powerSeriesRing(R)), n) = R.zero
+  shows seriesCoeff(Ring.zero(R[[X]]), n) = R.zero
 proof
   rw powerSeriesRing.zero
   exact seriesZero.coeff with *
 
-theorem powerSeriesRing.coeff_mul (a b : powerSeriesRing(R), n : Nat)
+theorem powerSeriesRing.coeff_mul (a b : R[[X]], n : Nat)
   shows seriesCoeff(a * b, n) =
     finiteRingSum(succ(n), R.carrier, R.add, R.zero, R.neg, R.mul, R.one,
       seriesDiagonal(R, a, b, n))
@@ -86,7 +86,7 @@ proof
   rw powerSeriesRing.mul_apply
   exact seriesMul.coeff with *
 
-instance seriesDiagonal.sum_mem (a b : powerSeriesRing(R), n : Nat)
+instance seriesDiagonal.sum_mem (a b : R[[X]], n : Nat)
   shows finiteRingSum(succ(n), R.carrier, R.add, R.zero, R.neg, R.mul, R.one,
     seriesDiagonal(R, a, b, n)) ∈ R.carrier
 proof
@@ -94,17 +94,17 @@ proof
   rwa powerSeriesRing.coeff_mul at value
 
 instance seriesMonomial.ring_mem (c : R, k : Nat)
-  shows seriesMonomial(R, c, k) ∈ powerSeriesRing(R)
+  shows seriesMonomial(R, c, k) ∈ R[[X]]
 proof
   exact powerSeriesRing.mem_iff.backward with (seriesMonomial.mem at R, c, k with *)
 
 instance seriesX.ring_mem
-  shows seriesX(R) ∈ powerSeriesRing(R)
+  shows seriesX(R) ∈ R[[X]]
 proof
   exact powerSeriesRing.mem_iff.backward with (seriesX.mem at R with *)
 
 instance seriesConstant.ring_mem (c : R)
-  shows seriesConstant(R, c) ∈ powerSeriesRing(R)
+  shows seriesConstant(R, c) ∈ R[[X]]
 proof
   exact powerSeriesRing.mem_iff.backward with (seriesConstant.mem at R, c with *)
 
@@ -234,7 +234,7 @@ proof
   rw seriesX.pow
   exact seriesMonomial.coeff_other with *
 
-theorem seriesX.mul_pow_coeff_below (a : powerSeriesRing(R), k n : Nat)
+theorem seriesX.mul_pow_coeff_below (a : R[[X]], k n : Nat)
   requires below : n < k
   shows seriesCoeff(seriesX(R) ^ k * a, n) = R.zero
 proof
@@ -242,7 +242,7 @@ proof
   rw [powerSeriesRing.mul_apply, seriesX.pow]
   exact seriesMonomial.mul_coeff_below with *
 
-theorem seriesX.mul_pow_coeff_ge (a : powerSeriesRing(R), k n : Nat)
+theorem seriesX.mul_pow_coeff_ge (a : R[[X]], k n : Nat)
   requires above : k ≤ n
   shows seriesCoeff(seriesX(R) ^ k * a, n) = seriesCoeff(a, sub(n, k))
 proof
@@ -254,12 +254,12 @@ proof
   ring
 
 theorem powerSeriesRing.coeff_one (n : Nat)
-  shows seriesCoeff(Ring.one(powerSeriesRing(R)), n) =
+  shows seriesCoeff(Ring.one(R[[X]]), n) =
     seriesCoeff(seriesOne(R), n)
 proof
   rw powerSeriesRing.one
 
-theorem powerSeriesRing.coeff_sub (a b : powerSeriesRing(R), n : Nat)
+theorem powerSeriesRing.coeff_sub (a b : R[[X]], n : Nat)
   shows seriesCoeff(a - b, n) = seriesCoeff(a, n) - seriesCoeff(b, n)
 proof
   have subtraction : a - b = a + -b by ring
@@ -267,26 +267,26 @@ proof
   ring
 
 theorem seriesMonomial.denominator_coeff_below
-    (a : powerSeriesRing(R), c : R, j n : Nat)
+    (a : R[[X]], c : R, j n : Nat)
   requires below : n < j
-  shows seriesCoeff((Ring.one(powerSeriesRing(R)) - seriesMonomial(R, c, j)) * a, n) =
+  shows seriesCoeff((Ring.one(R[[X]]) - seriesMonomial(R, c, j)) * a, n) =
     seriesCoeff(a, n)
 proof
   have memberA := powerSeriesRing.mem_iff.forward with *
-  have expand : (Ring.one(powerSeriesRing(R)) - seriesMonomial(R, c, j)) * a =
+  have expand : (Ring.one(R[[X]]) - seriesMonomial(R, c, j)) * a =
       a - seriesMonomial(R, c, j) * a by ring
   rw [expand, powerSeriesRing.coeff_sub, powerSeriesRing.mul_apply,
     (seriesMonomial.mul_coeff_below at R, c, j, n, a with *)]
   ring
 
 theorem seriesMonomial.denominator_coeff_ge
-    (a : powerSeriesRing(R), c : R, j n : Nat)
+    (a : R[[X]], c : R, j n : Nat)
   requires above : j ≤ n
-  shows seriesCoeff((Ring.one(powerSeriesRing(R)) - seriesMonomial(R, c, j)) * a, n) =
+  shows seriesCoeff((Ring.one(R[[X]]) - seriesMonomial(R, c, j)) * a, n) =
     seriesCoeff(a, n) - c * seriesCoeff(a, sub(n, j))
 proof
   have memberA := powerSeriesRing.mem_iff.forward with *
-  have expand : (Ring.one(powerSeriesRing(R)) - seriesMonomial(R, c, j)) * a =
+  have expand : (Ring.one(R[[X]]) - seriesMonomial(R, c, j)) * a =
       a - seriesMonomial(R, c, j) * a by ring
   rw [expand, powerSeriesRing.coeff_sub, powerSeriesRing.mul_apply,
     (seriesMonomial.mul_coeff_ge at R, c, j, n, a with *)]
@@ -294,7 +294,7 @@ proof
 
 theorem seriesMonomial.denominator_constant (c : R, j : Nat)
   requires positive : 0 < j
-  shows seriesCoeff(Ring.one(powerSeriesRing(R)) - seriesMonomial(R, c, j), 0) = R.one
+  shows seriesCoeff(Ring.one(R[[X]]) - seriesMonomial(R, c, j), 0) = R.one
 proof
   have different : (0:N) ≠ j by arith
   rw [powerSeriesRing.coeff_sub, powerSeriesRing.coeff_one,
@@ -303,7 +303,7 @@ proof
   ring
 
 theorem powerSeriesRing.coeff_scale
-    (a : powerSeriesRing(R), c : R, n : Nat)
+    (a : R[[X]], c : R, n : Nat)
   shows seriesCoeff(seriesConstant(R, c) * a, n) = c * seriesCoeff(a, n)
 proof
   have sequence := powerSeriesRing.mem_iff.forward with *

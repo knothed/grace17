@@ -46,13 +46,13 @@ proof
   symm
   simpa using product
 
-defgraph seriesConstantHom (c ∈ R.carrier) : Ring.carrier(powerSeriesRing(R)) :=
+defgraph seriesConstantHom (c ∈ R.carrier) : Ring.carrier(R[[X]]) :=
   seriesConstant(R, c)
 proof
   exact seriesConstant.ring_mem with *
 
 theorem seriesConstantHom.hom
-  shows seriesConstantHom(R) : R →+* powerSeriesRing(R)
+  shows seriesConstantHom(R) : R →+* R[[X]]
 proof
   have target := powerSeriesRing.comm_ring at R with *
   have function := seriesConstantHom.function at R with *
@@ -76,7 +76,7 @@ proof
       (seriesConstantHom.value at R, c with *),
       (seriesConstantHom.value at R, d with *), powerSeriesRing.mul_apply]
     exact seriesConstant.mul with *
-  have unital : seriesConstantHom(R)(R[1]) = Ring.one(powerSeriesRing(R))
+  have unital : seriesConstantHom(R)(R[1]) = Ring.one(R[[X]])
     have one := Ring.one_mem at R with *
     rw [(seriesConstantHom.value at R, R.one with *), powerSeriesRing.one]
     unfold seriesOne
@@ -85,7 +85,7 @@ proof
 
 theorem seriesConstantHom.injective
   shows InjectiveBetween(seriesConstantHom(R), R.carrier,
-    Ring.carrier(powerSeriesRing(R)))
+    Ring.carrier(R[[X]]))
 proof
   have function := seriesConstantHom.function at R with *
   apply Injective.of_pointwise with function
@@ -98,11 +98,11 @@ proof
 
 theorem seriesConstant.numeral (n : Nat)
   shows seriesConstant(R, ringNat(R.add, R.zero, R.one, n)) =
-    ringNat(Ring.add(powerSeriesRing(R)), Ring.zero(powerSeriesRing(R)),
-      Ring.one(powerSeriesRing(R)), n)
+    ringNat(Ring.add(R[[X]]), Ring.zero(R[[X]]),
+      Ring.one(R[[X]]), n)
 proof
   have hom := seriesConstantHom.hom with *
-  have mapped := RingHom.map_numeral at R, powerSeriesRing(R),
+  have mapped := RingHom.map_numeral at R, R[[X]],
     seriesConstantHom(R), n with *
   rwa seriesConstantHom.value at mapped
 
