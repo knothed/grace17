@@ -1,0 +1,69 @@
+-- A finite pushforward coefficient is the sum over its fibre (ZF).
+-- Part of Cumulus, the Grace17 mathematics library.
+-- Copyright (c) 2026 Grant Passmore and the Cumulus contributors.
+-- Released under the Apache License 2.0. See LICENSE in the repository root.
+-- Authors: David Knothe
+
+module Grace.Cumulus.Algebra.Ring.FiberSum
+import Regrouping
+
+def finiteSumFiber (D h c : Set) : Set := {d ∈ D | h(d) = c}
+
+section Rings
+variable (D C A add zero neg mul one h w c : Set)
+hypothesis ring : IsCommRing(A, add, zero, neg, mul, one)
+hypothesis finite : Finite(D)
+hypothesis weights : w : D → A
+hypothesis member : c ∈ C
+
+-- The map h need not be onto C.
+theorem finitePushforward.fiber
+  shows finitePushforward(D, C, A, add, zero, neg, mul, one, h, w)(c) =
+    finiteRingSum(finiteSumFiber(D, h, c), A, add, zero, neg, mul, one,
+      restrict(w, finiteSumFiber(D, h, c)))
+proof
+  have ordinary := IsCommRing.ring with ring
+  have zeroIn := IsRing.zero_in_carrier with ordinary
+  have subset : finiteSumFiber(D, h, c) ⊆ D
+    intros d hd
+    exact (finiteSumFiber.membership.forward with hd).left
+  have restricted := restrict.domain_function at w, D, A,
+    finiteSumFiber(D, h, c) with *
+  have selected := pushforwardWeights.function at D, A, add, zero, neg,
+    mul, one, h, w, c with *
+  have agreement : ∀ d ∈ finiteSumFiber(D, h, c),
+      pushforwardWeights(D, A, add, zero, neg, mul, one, h, w, c)(d) =
+      restrict(w, finiteSumFiber(D, h, c))(d)
+    intros d hd
+    have data := finiteSumFiber.membership.forward with hd
+    have dIn := data.left
+    have equal : c = h(d) by cc
+    have valueIn := FunctionBetween.apply_closed with weights, dIn
+    have selectedValue := pushforwardWeights.value at D, A, add, zero,
+      neg, mul, one, h, w, c, d with *
+    have restrictedValue := restrict.domain_apply at w, D, A,
+      finiteSumFiber(D, h, c), d with *
+    have chosen := singleValue.same at A, zero, w(d), h(d), c with *
+    cc
+  have vanishing : ∀ d ∈ D, ¬(d ∈ finiteSumFiber(D, h, c)) →
+      pushforwardWeights(D, A, add, zero, neg, mul, one, h, w, c)(d) = zero
+    intros d hd outside
+    have different : c ≠ h(d)
+      intro equal
+      have shape : h(d) = c by cc
+      have inside := finiteSumFiber.membership.backward with ⟨hd, shape⟩
+      exact outside with inside
+    have valueIn := FunctionBetween.apply_closed with weights, hd
+    have selectedValue := pushforwardWeights.value at D, A, add, zero,
+      neg, mul, one, h, w, c, d with *
+    have chosen := singleValue.other at A, zero, w(d), h(d), c with *
+    cc
+  have extension := finiteRingSum.zero_extension at D, finiteSumFiber(D, h, c),
+    A, add, zero, neg, mul, one,
+    pushforwardWeights(D, A, add, zero, neg, mul, one, h, w, c),
+    restrict(w, finiteSumFiber(D, h, c)) with *
+  have value := finitePushforward.value at D, C, A, add, zero, neg, mul,
+    one, h, w, c with *
+  cc
+
+end Rings

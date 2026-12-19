@@ -1,0 +1,71 @@
+-- Formal multiplication agrees with the existing complex Cauchy product.
+-- Part of Cumulus, the Grace17 mathematics library.
+-- Copyright (c) 2026 Grant Passmore and the Cumulus contributors.
+-- Released under the Apache License 2.0. See LICENSE in the repository root.
+-- Authors: David Knothe
+
+module Grace.Cumulus.Complex.FormalPowerSeries
+import Algebra.PowerSeries.Operations
+import CauchyProduct
+
+theorem complexPartialSum.as_indexed (u w f : Set, n : Nat)
+  shows (∀ i ∈ n, u(i) = w(f(i))) →
+    complexPartialSum(u, n) = indexedRingSum(w, f, complexAdd, complexZero, n)
+proof
+  induction n
+  | zero =>
+    intro entries
+    rw [complexPartialSum.zero, indexedRingSum]
+    rfl
+  | succ(k) using ih =>
+    intro entries
+    have prefix : ∀ i ∈ k, u(i) = w(f(i))
+      intros i hi
+      have next := membership.into_successor with *
+      exact entries with i, next
+    have last := entries with k, membership.self_successor at k with *
+    have previous := ih with prefix
+    rw [complexPartialSum.succ, indexedRingSum, previous, last]
+    rfl
+
+theorem seriesMul.complex_cauchy (u v : Set)
+  requires sequenceU : ComplexSequence(u)
+  requires sequenceV : ComplexSequence(v)
+  shows seriesMul(complexRing, u, v) = cauchyProduct(u, v)
+proof
+  have comm := complexRing.comm_ring
+  have sourceParts := CommRing.parts with comm
+  have memberU : u ∈ powerSeries(complexRing)
+    apply powerSeries.mem_iff.backward
+    rw complexRing.carrierOf
+    exact sequenceU
+  have memberV : v ∈ powerSeries(complexRing)
+    apply powerSeries.mem_iff.backward
+    rw complexRing.carrierOf
+    exact sequenceV
+  have left := seriesMul.function at complexRing, u, v with *
+  have right := cauchyProduct.function at u, v with *
+  rw complexRing.carrierOf at left
+  apply FunctionBetween.ext with left, right
+  intros n hn
+  have nNat := nat.omega.backward with hn
+  have weights := seriesDiagonal.function at complexRing, u, v, n with *
+  have enumeration := identity.bijective at succ(n)
+  have finiteSum := finiteRingSum.enumeration at succ(n),
+    Ring.carrier(complexRing), Ring.add(complexRing), Ring.zero(complexRing),
+    Ring.neg(complexRing), Ring.mul(complexRing), Ring.one(complexRing),
+    seriesDiagonal(complexRing, u, v, n), identity(succ(n)), succ(n) with *
+  have entries : ∀ i ∈ succ(n), cauchyDiagonal(u, v, n)(i) =
+      seriesDiagonal(complexRing, u, v, n)(identity(succ(n))(i))
+    intros i hi
+    have iNat := natural.member at succ(n) with hi
+    have iIn := nat.omega.forward at i with *
+    rw [(identity.apply at i, succ(n) with *),
+      (cauchyDiagonal.value at u, v, n, i with *),
+      (seriesDiagonal.value at complexRing, u, v, n, i with *), complexRing.mulOf]
+    rfl
+  have partial := complexPartialSum.as_indexed at cauchyDiagonal(u, v, n),
+    seriesDiagonal(complexRing, u, v, n), identity(succ(n)), succ(n) with entries
+  rw [(seriesMul.value at complexRing, u, v, n with *),
+    (cauchyProduct.value at u, v, n with *), finiteSum, complexRing.addOf, complexRing.zeroOf, partial]
+  rfl

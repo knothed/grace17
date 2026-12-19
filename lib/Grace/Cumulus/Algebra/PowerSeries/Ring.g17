@@ -1,0 +1,191 @@
+-- The bundled commutative ring of formal power series over a ring (ZF).
+-- Part of Cumulus, the Grace17 mathematics library.
+-- Copyright (c) 2026 Grant Passmore and the Cumulus contributors.
+-- Released under the Apache License 2.0. See LICENSE in the repository root.
+-- Authors: David Knothe
+
+module Grace.Cumulus.Algebra.PowerSeries.Ring
+import Associativity
+
+section Rings
+variable (R : Set)
+hypothesis comm : CommRing(R)
+
+defgraph seriesAddition (t ∈ powerSeries(R) × powerSeries(R)) :
+    powerSeries(R) := seriesAdd(R, fst(t), snd(t))
+proof
+  obtain ⟨bound, a, ha, b, hb, shape⟩ := product.membership.forward with member
+  rw [shape, fst.pair, snd.pair]
+  exact seriesAdd.mem with *
+
+defgraph seriesMultiplication (t ∈ powerSeries(R) × powerSeries(R)) :
+    powerSeries(R) := seriesMul(R, fst(t), snd(t))
+proof
+  obtain ⟨bound, a, ha, b, hb, shape⟩ := product.membership.forward with member
+  rw [shape, fst.pair, snd.pair]
+  exact seriesMul.mem with *
+
+defgraph seriesNegation (a ∈ powerSeries(R)) : powerSeries(R) := seriesNeg(R, a)
+proof
+  exact seriesNeg.mem with *
+
+theorem seriesAddition.apply (a b : Set)
+  requires memberA : a ∈ powerSeries(R)
+  requires memberB : b ∈ powerSeries(R)
+  shows call2(seriesAddition(R), a, b) = seriesAdd(R, a, b)
+proof
+  have pair := product.pair with memberA, memberB
+  unfold call2
+  rw seriesAddition.value at R, (a, b) with *
+  simp [fst.pair, snd.pair]
+
+theorem seriesMultiplication.apply (a b : Set)
+  requires memberA : a ∈ powerSeries(R)
+  requires memberB : b ∈ powerSeries(R)
+  shows call2(seriesMultiplication(R), a, b) = seriesMul(R, a, b)
+proof
+  have pair := product.pair with memberA, memberB
+  unfold call2
+  rw seriesMultiplication.value at R, (a, b) with *
+  simp [fst.pair, snd.pair]
+
+theorem seriesMul.add_left (a b c : Set)
+  requires memberA : a ∈ powerSeries(R)
+  requires memberB : b ∈ powerSeries(R)
+  requires memberC : c ∈ powerSeries(R)
+  shows seriesMul(R, seriesAdd(R, a, b), c) =
+    seriesAdd(R, seriesMul(R, a, c), seriesMul(R, b, c))
+proof
+  have sum := seriesAdd.mem at R, a, b with *
+  rw [(seriesMul.commutative at R, seriesAdd(R, a, b), c with *),
+    (seriesMul.add_right at R, c, a, b with *),
+    (seriesMul.commutative at R, c, a with *),
+    (seriesMul.commutative at R, c, b with *)]
+  rfl
+
+theorem powerSeries.parts
+  shows IsCommRing(powerSeries(R), seriesAddition(R), seriesZero(R),
+    seriesNegation(R), seriesMultiplication(R), seriesOne(R))
+proof
+  have addition := seriesAddition.function at R with *
+  have multiplication := seriesMultiplication.function at R with *
+  have negation := seriesNegation.function at R with *
+  have zero := seriesZero.mem with *
+  have one := seriesOne.mem with *
+  have addAssoc : Associative(powerSeries(R), seriesAddition(R))
+    intros a ha b hb c hc
+    have ab := seriesAdd.mem with ha, hb
+    have bc := seriesAdd.mem with hb, hc
+    simp [seriesAddition.apply]
+    exact seriesAdd.associative with *
+  have addComm : Commutative(powerSeries(R), seriesAddition(R))
+    intros a ha b hb
+    simp [seriesAddition.apply]
+    exact seriesAdd.commutative with *
+  have addIdentity : Identity(powerSeries(R), seriesAddition(R), seriesZero(R))
+    refine ⟨zero, ?_⟩
+    intros a ha
+    have right := seriesAdd.zero with ha
+    have swap := seriesAdd.commutative at R, seriesZero(R), a with *
+    simp [seriesAddition.apply]
+  have inverses : Inverse(powerSeries(R), seriesAddition(R), seriesZero(R),
+      seriesNegation(R))
+    refine ⟨negation, ?_⟩
+    intros a ha
+    have negative := seriesNeg.mem with ha
+    have value := seriesNegation.value at R, a with *
+    have inverse := seriesAdd.inverse with ha
+    have swap := seriesAdd.commutative at R, seriesNeg(R, a), a with *
+    rw value
+    simp [seriesAddition.apply]
+  have mulAssoc : Associative(powerSeries(R), seriesMultiplication(R))
+    intros a ha b hb c hc
+    have ab := seriesMul.mem with ha, hb
+    have bc := seriesMul.mem with hb, hc
+    simp [seriesMultiplication.apply]
+    exact seriesMul.associative with *
+  have mulComm : Commutative(powerSeries(R), seriesMultiplication(R))
+    intros a ha b hb
+    simp [seriesMultiplication.apply]
+    exact seriesMul.commutative with *
+  have mulIdentity : Identity(powerSeries(R), seriesMultiplication(R), seriesOne(R))
+    refine ⟨one, ?_⟩
+    intros a ha
+    have right := seriesMul.one_right with ha
+    have swap := seriesMul.commutative at R, seriesOne(R), a with *
+    simp [seriesMultiplication.apply]
+  have distributive : Distributive(powerSeries(R), seriesAddition(R),
+      seriesMultiplication(R))
+    intros a ha b hb c hc
+    have abSum := seriesAdd.mem with ha, hb
+    have bcSum := seriesAdd.mem with hb, hc
+    have ab := seriesMul.mem with ha, hb
+    have ac := seriesMul.mem with ha, hc
+    have bc := seriesMul.mem with hb, hc
+    simp [seriesAddition.apply, seriesMultiplication.apply]
+    constructor
+    . exact seriesMul.add_right with *
+    . exact seriesMul.add_left with *
+  have additive : IsAbelianGroup(powerSeries(R), seriesAddition(R),
+      seriesZero(R), seriesNegation(R))
+    unfold IsAbelianGroup
+    refine ⟨_, addComm⟩
+    unfold IsGroup
+    refine ⟨_, inverses⟩
+    unfold IsMonoid
+    refine ⟨_, addIdentity⟩
+    unfold IsSemigroup
+    exact ⟨addition, addAssoc⟩
+  have multiplicative : IsMonoid(powerSeries(R), seriesMultiplication(R), seriesOne(R))
+    unfold IsMonoid
+    refine ⟨_, mulIdentity⟩
+    unfold IsSemigroup
+    exact ⟨multiplication, mulAssoc⟩
+  constructor
+  . unfold IsRing
+    exact ⟨additive, multiplicative, distributive⟩
+  . exact mulComm
+
+end Rings
+
+def powerSeriesRing (R : Set) : Set :=
+  Ring.mk(powerSeries(R), seriesAddition(R), seriesZero(R),
+    seriesNegation(R), seriesMultiplication(R), seriesOne(R))
+
+theorem powerSeriesRing.carrier (R : Set)
+  shows Ring.carrier(powerSeriesRing(R)) = powerSeries(R)
+proof
+  simp [powerSeriesRing, Ring.mk.carrier]
+
+theorem powerSeriesRing.add (R : Set)
+  shows Ring.add(powerSeriesRing(R)) = seriesAddition(R)
+proof
+  simp [powerSeriesRing, Ring.mk.add]
+
+theorem powerSeriesRing.zero (R : Set)
+  shows Ring.zero(powerSeriesRing(R)) = seriesZero(R)
+proof
+  simp [powerSeriesRing, Ring.mk.zero]
+
+theorem powerSeriesRing.neg (R : Set)
+  shows Ring.neg(powerSeriesRing(R)) = seriesNegation(R)
+proof
+  simp [powerSeriesRing, Ring.mk.neg]
+
+theorem powerSeriesRing.mul (R : Set)
+  shows Ring.mul(powerSeriesRing(R)) = seriesMultiplication(R)
+proof
+  simp [powerSeriesRing, Ring.mk.mul]
+
+theorem powerSeriesRing.one (R : Set)
+  shows Ring.one(powerSeriesRing(R)) = seriesOne(R)
+proof
+  simp [powerSeriesRing, Ring.mk.one]
+
+instance powerSeriesRing.comm_ring (R : Set)
+  requires comm : CommRing(R)
+  shows CommRing(powerSeriesRing(R))
+proof
+  have parts := powerSeries.parts with *
+  unfold powerSeriesRing
+  exact CommRing.of_parts with parts

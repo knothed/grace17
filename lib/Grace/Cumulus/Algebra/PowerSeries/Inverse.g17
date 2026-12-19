@@ -1,0 +1,374 @@
+-- Recursive inverses of formal series with a specified constant inverse (ZF).
+-- Part of Cumulus, the Grace17 mathematics library.
+-- Copyright (c) 2026 Grant Passmore and the Cumulus contributors.
+-- Released under the Apache License 2.0. See LICENSE in the repository root.
+-- Authors: David Knothe
+
+module Grace.Cumulus.Algebra.PowerSeries.Inverse
+import Coefficients
+import Nat.Induction
+import Ring.SumExtension
+
+section Rings
+variable (R : Set)
+hypothesis comm : CommRing(R)
+
+defgraph inverseRow (a n h : Set) (i ∈ n) : R.carrier :=
+  call2(R.mul, a(sub(n, i)), h(i))
+requires natural : Nat(n)
+requires sequence : a : ℕ → R.carrier
+requires prefix : h : n → R.carrier
+proof
+  have iNat := natural.member at n with member
+  have difference := sub.closed at n, i
+  have index := nat.omega.forward at sub(n, i) with *
+  have first := FunctionBetween.apply_closed with sequence, index
+  have second := FunctionBetween.apply_closed with prefix, member
+  typecheck
+
+end Rings
+
+noncomputable foundation def inverseCoefficient (R a u n : Set) : Set
+  | n using history => call2(Ring.add(R),
+      singleValue(Ring.carrier(R), Ring.zero(R), u, 0, n),
+      call2(Ring.mul(R), Ring.neg(R)(u),
+        finiteRingSum(n, Ring.carrier(R), Ring.add(R), Ring.zero(R),
+          Ring.neg(R), Ring.mul(R), Ring.one(R), inverseRow(R, a, n, history))))
+
+section Rings
+variable (R a u : Set)
+hypothesis comm : CommRing(R)
+
+defgraph inversePrefix (n : Set) (i ∈ n) : R.carrier :=
+  inverseCoefficient(R, a, u, i)
+requires previous : ∀ i ∈ n, inverseCoefficient(R, a, u, i) ∈ R.carrier
+proof
+  exact previous with i, member
+
+theorem inverseCoefficient.history_eq (n : Set)
+  requires previous : ∀ i ∈ n, inverseCoefficient(R, a, u, i) ∈ R.carrier
+  shows inverseCoefficient.history(R, a, u, n) = inversePrefix(R, a, u, n)
+proof
+  ext p
+  simp [inverseCoefficient.history.membership, inversePrefix.membership]
+  constructor
+  . intro entry
+    obtain ⟨i, hi, shape⟩ := entry
+    refine ⟨i, hi, ?_⟩
+    symm
+    exact shape
+  . intro entry
+    obtain ⟨i, hi, shape⟩ := entry
+    refine ⟨i, hi, ?_⟩
+    symm
+    exact shape
+
+theorem inverseCoefficient.mem (n : Set)
+  requires natural : Nat(n)
+  requires sequence : a : ℕ → R.carrier
+  requires unit : u ∈ R.carrier
+  shows inverseCoefficient(R, a, u, n) ∈ R.carrier
+proof
+  revert natural
+  induction n using membership
+  intros current ih natural
+  have previous : ∀ i ∈ current, inverseCoefficient(R, a, u, i) ∈ R.carrier
+    intros i hi
+    have iNat := natural.member at current with hi
+    exact ih with i, hi, iNat
+  have prefix := inversePrefix.function at R, a, u, current with *
+  have equal := inverseCoefficient.history_eq with *
+  have history : inverseCoefficient.history(R, a, u, current) : current → R.carrier by rwa equal
+  have weights := inverseRow.function at R, a, current,
+    inverseCoefficient.history(R, a, u, current) with *
+  have parts := CommRing.parts with comm
+  have finite := Finite.natural with *
+  have total := finiteRingSum.closed at current, R.carrier, R.add, R.zero,
+    R.neg, R.mul, R.one,
+    inverseRow(R, a, current, inverseCoefficient.history(R, a, u, current)) with *
+  have zero := Ring.zero_mem at R with *
+  have delta := singleValue.closed at R.carrier, R.zero, u, 0, current with *
+  rw inverseCoefficient.equation
+  typecheck
+
+end Rings
+
+section Inverses
+variable (R : Set)
+hypothesis comm : CommRing(R)
+
+defgraph seriesInverse (a u : Set) (n ∈ ℕ) : R.carrier :=
+  inverseCoefficient(R, a, u, n)
+requires memberA : a ∈ powerSeries(R)
+requires unit : u ∈ R.carrier
+proof
+  have natural := nat.omega.backward with member
+  have sequence := powerSeries.mem_iff.forward with memberA
+  exact inverseCoefficient.mem with *
+
+instance seriesInverse.ring_mem (a : powerSeriesRing(R), u : R)
+  shows seriesInverse(R, a, u) ∈ powerSeriesRing(R)
+proof
+  have memberA := powerSeriesRing.mem_iff.forward with *
+  have sequence := seriesInverse.function at R, a, u with *
+  exact powerSeriesRing.mem_iff.backward with
+    (powerSeries.mem_iff.backward with sequence)
+
+theorem seriesInverse.coeff (a : powerSeriesRing(R), u : R, n : Nat)
+  shows seriesCoeff(seriesInverse(R, a, u), n) = inverseCoefficient(R, a, u, n)
+proof
+  have memberA := powerSeriesRing.mem_iff.forward with *
+  have index := nat.omega.forward at n with *
+  unfold seriesCoeff
+  exact seriesInverse.value with *
+
+theorem seriesInverse.history (a : powerSeriesRing(R), u : R, n : Nat)
+  shows inverseCoefficient.history(R, a, u, n) = restrict(seriesInverse(R, a, u), n)
+proof
+  have memberA := powerSeriesRing.mem_iff.forward with *
+  have sequence := powerSeries.mem_iff.forward with memberA
+  have previous : ∀ i ∈ n, inverseCoefficient(R, a, u, i) ∈ R.carrier
+    intros i hi
+    have natural := natural.member at n with hi
+    exact inverseCoefficient.mem with *
+  rw inverseCoefficient.history_eq at R, a, u, n with *
+  have left := inversePrefix.function at R, a, u, n with *
+  have whole := seriesInverse.function at R, a, u with *
+  have subset : n ⊆ ℕ
+    intros i hi
+    exact nat.omega.forward with (natural.member at n with hi)
+  have right := restrict.domain_function at seriesInverse(R, a, u), ℕ, R.carrier, n with *
+  apply FunctionBetween.ext with left, right
+  intros i hi
+  have natural := natural.member at n with hi
+  have index := nat.omega.forward at i with *
+  rw [(inversePrefix.value at R, a, u, n, i with *),
+    (restrict.domain_apply at seriesInverse(R, a, u), ℕ, R.carrier, n, i with *),
+    (seriesInverse.value at R, a, u, i with *)]
+  rfl
+
+theorem seriesMul.coeff_split_last (a b : powerSeriesRing(R), n : Nat)
+  shows seriesCoeff(b * a, n) =
+    finiteRingSum(n, R.carrier, R.add, R.zero, R.neg, R.mul, R.one,
+      inverseRow(R, a, n, restrict(b, n))) +
+      seriesCoeff(b, n) * seriesCoeff(a, 0)
+proof
+  have memberA := powerSeriesRing.mem_iff.forward at R, a with *
+  have memberB := powerSeriesRing.mem_iff.forward at R, b with *
+  have sequenceA := powerSeries.mem_iff.forward with memberA
+  have sequenceB := powerSeries.mem_iff.forward with memberB
+  have subset : n ⊆ ℕ
+    intros i hi
+    exact nat.omega.forward with (natural.member at n with hi)
+  have prefix := restrict.domain_function with *
+  have weights := seriesDiagonal.function at R, b, a, n with *
+  have included : n ⊆ succ(n)
+    intros i hi
+    exact membership.into_successor with *
+  have restricted := restrict.domain_function at seriesDiagonal(R, b, a, n),
+    succ(n), R.carrier, n with *
+  have row := inverseRow.function at R, a, n, restrict(b, n) with *
+  have same : restrict(seriesDiagonal(R, b, a, n), n) =
+      inverseRow(R, a, n, restrict(b, n))
+    apply FunctionBetween.ext with restricted, row
+    intros i hi
+    have iNat := natural.member at n with hi
+    have next := membership.into_successor with hi
+    have index := nat.omega.forward at sub(n, i) with *
+    have ai := FunctionBetween.apply_closed with sequenceA, index
+    have iIn := nat.omega.forward at i with *
+    have bi := FunctionBetween.apply_closed with sequenceB, iIn
+    rw [(restrict.domain_apply at seriesDiagonal(R, b, a, n), succ(n), R.carrier, n, i with *),
+      (seriesDiagonal.value at R, b, a, n, i with *),
+      (inverseRow.value at R, a, n, restrict(b, n), i with *),
+      (restrict.domain_apply at b, ℕ, R.carrier, n, i with *)]
+    ring
+  have parts := CommRing.parts with comm
+  have fresh := membership.irreflexive at n
+  have successor := natural.successor_as_insert with *
+  have expanded : seriesDiagonal(R, b, a, n) : insert(n, n) → R.carrier by rwa ← successor
+  have split := finiteRingSum.insert at n, R.carrier, R.add, R.zero,
+    R.neg, R.mul, R.one, seriesDiagonal(R, b, a, n), n with *
+  have last := membership.self_successor with *
+  rw [powerSeriesRing.coeff_mul, successor, split, same,
+    (seriesDiagonal.value at R, b, a, n, n with *), sub.self]
+  unfold seriesCoeff
+  rfl
+
+theorem seriesInverse.recurrence (a : powerSeriesRing(R), u : R, n : Nat)
+  shows seriesCoeff(seriesInverse(R, a, u), n) =
+    singleValue(R.carrier, R.zero, u, 0, n) -
+      u * finiteRingSum(n, R.carrier, R.add, R.zero, R.neg, R.mul, R.one,
+        inverseRow(R, a, n, restrict(seriesInverse(R, a, u), n)))
+proof
+  have memberA := powerSeriesRing.mem_iff.forward with *
+  have sequence := powerSeries.mem_iff.forward with memberA
+  have whole := seriesInverse.function at R, a, u with *
+  have subset : n ⊆ ℕ
+    intros i hi
+    exact nat.omega.forward with (natural.member at n with hi)
+  have prefix := restrict.domain_function with *
+  have weights := inverseRow.function at R, a, n,
+    restrict(seriesInverse(R, a, u), n) with *
+  have parts := CommRing.parts with comm
+  have finite := Finite.natural at n
+  have total := finiteRingSum.closed at n, R.carrier, R.add, R.zero,
+    R.neg, R.mul, R.one,
+    inverseRow(R, a, n, restrict(seriesInverse(R, a, u), n)) with *
+  have zero := Ring.zero_mem at R with *
+  have delta := singleValue.closed at R.carrier, R.zero, u, 0, n with *
+  rw [seriesInverse.coeff, inverseCoefficient.equation, seriesInverse.history]
+  ring
+
+theorem seriesInverse.coeff_zero (a : powerSeriesRing(R), u : R)
+  shows seriesCoeff(seriesInverse(R, a, u), 0) = u
+proof
+  have memberA := powerSeriesRing.mem_iff.forward with *
+  have sequence := powerSeries.mem_iff.forward with memberA
+  have whole := seriesInverse.function at R, a, u with *
+  have subset : (0:N) ⊆ ℕ by simp [nat.zero, set.empty]
+  have prefix := restrict.domain_function with *
+  have weights := inverseRow.function at R, a, 0,
+    restrict(seriesInverse(R, a, u), 0) with *
+  have parts := CommRing.parts with comm
+  have vanishes : ∀ i ∈ (0:N),
+      inverseRow(R, a, 0, restrict(seriesInverse(R, a, u), 0))(i) = R.zero
+    simp [nat.zero, set.empty]
+  have emptySum := finiteRingSum.zero at 0, R.carrier, R.add, R.zero,
+    R.neg, R.mul, R.one,
+    inverseRow(R, a, 0, restrict(seriesInverse(R, a, u), 0)) with *
+  have zero := Ring.zero_mem at R with *
+  have reflexive : (0:N) = 0 by rfl
+  rw [seriesInverse.recurrence, emptySum,
+    (singleValue.same at R.carrier, R.zero, u, 0, 0 with *)]
+  ring
+
+instance inverseRow.sum_mem (a b : powerSeriesRing(R), n : Nat)
+  shows finiteRingSum(n, R.carrier, R.add, R.zero, R.neg, R.mul, R.one,
+    inverseRow(R, a, n, restrict(b, n))) ∈ R.carrier
+proof
+  have memberA := powerSeriesRing.mem_iff.forward at R, a with *
+  have memberB := powerSeriesRing.mem_iff.forward at R, b with *
+  have sequence := powerSeries.mem_iff.forward with memberA
+  have whole := powerSeries.mem_iff.forward with memberB
+  have subset : n ⊆ ℕ
+    intros i hi
+    exact nat.omega.forward with (natural.member at n with hi)
+  have prefix := restrict.domain_function with *
+  have weights := inverseRow.function at R, a, n, restrict(b, n) with *
+  have parts := CommRing.parts with comm
+  exact finiteRingSum.closed with *
+
+theorem seriesInverse.coeff_positive (a : powerSeriesRing(R), u : R, n : Nat)
+  requires positive : 0 < n
+  shows seriesCoeff(seriesInverse(R, a, u), n) =
+    -(u * finiteRingSum(n, R.carrier, R.add, R.zero, R.neg, R.mul, R.one,
+      inverseRow(R, a, n, restrict(seriesInverse(R, a, u), n))))
+proof
+  have different : n ≠ 0 by arith
+  have zero := Ring.zero_mem at R with *
+  rw [seriesInverse.recurrence,
+    (singleValue.other at R.carrier, R.zero, u, 0, n with *)]
+  ring
+
+theorem seriesInverse.mul (a : powerSeriesRing(R), u : R)
+  requires inverse : u * seriesCoeff(a, 0) = R[1]
+  shows seriesInverse(R, a, u) * a = Ring.one(powerSeriesRing(R))
+proof
+  apply powerSeriesRing.ext
+  intros n hn
+  have natural := nat.omega.backward with hn
+  have zero := Ring.zero_mem at R with *
+  have delta := singleValue.closed at R.carrier, R.zero, u, 0, n with *
+  rw [seriesMul.coeff_split_last, seriesInverse.recurrence]
+  have cancellation :
+      finiteRingSum(n, R.carrier, R.add, R.zero, R.neg, R.mul, R.one,
+        inverseRow(R, a, n, restrict(seriesInverse(R, a, u), n))) +
+      (singleValue(R.carrier, R.zero, u, 0, n) -
+        u * finiteRingSum(n, R.carrier, R.add, R.zero, R.neg, R.mul, R.one,
+          inverseRow(R, a, n, restrict(seriesInverse(R, a, u), n)))) *
+        seriesCoeff(a, 0) = singleValue(R.carrier, R.zero, u, 0, n) * seriesCoeff(a, 0)
+    linear_combination -finiteRingSum(n, R.carrier, R.add, R.zero, R.neg,
+      R.mul, R.one, inverseRow(R, a, n,
+        restrict(seriesInverse(R, a, u), n))) * inverse
+  rw [cancellation, powerSeriesRing.one]
+  by_cases same : n = 0
+  . have reflexive : (0:N) = 0 by rfl
+    rw [same, (singleValue.same at R.carrier, R.zero, u, 0, 0 with *),
+      (seriesOne.coeff_zero at R with *)]
+    exact inverse
+  . have shape := natural.zero_or_successor with natural
+    cases shape with isZero | successor
+    . contradiction
+    . obtain ⟨k, kNat, equation⟩ := successor
+      rw [(singleValue.other at R.carrier, R.zero, u, 0, n with *), equation,
+        (seriesOne.coeff_succ at R, k with *)]
+      ring
+
+theorem seriesInverse.mul_right (a : powerSeriesRing(R), u : R)
+  requires inverse : u * seriesCoeff(a, 0) = R[1]
+  shows a * seriesInverse(R, a, u) = Ring.one(powerSeriesRing(R))
+proof
+  have left := seriesInverse.mul with inverse
+  calc
+    a * seriesInverse(R, a, u) = seriesInverse(R, a, u) * a := by ring
+    _ = Ring.one(powerSeriesRing(R)) := left
+
+theorem seriesInverse.unique (a b : powerSeriesRing(R), u : R)
+  requires inverse : u * seriesCoeff(a, 0) = R[1]
+  requires product : b * a = Ring.one(powerSeriesRing(R))
+  shows b = seriesInverse(R, a, u)
+proof
+  have right := seriesInverse.mul_right with *
+  calc
+    b = b * Ring.one(powerSeriesRing(R)) := by ring
+    _ = b * (a * seriesInverse(R, a, u)) := by rw right; rfl
+    _ = (b * a) * seriesInverse(R, a, u) := by ring
+    _ = seriesInverse(R, a, u) := by rw product; ring
+
+theorem seriesInverse.exists (a : powerSeriesRing(R), u : R)
+  requires inverse : u * seriesCoeff(a, 0) = R[1]
+  shows ∃ b ∈ powerSeriesRing(R), b * a = Ring.one(powerSeriesRing(R))
+proof
+  exact ⟨seriesInverse(R, a, u), seriesInverse.ring_mem with *,
+    seriesInverse.mul with inverse⟩
+
+theorem seriesUnit.of_constant_inverse (a : powerSeriesRing(R), u : R)
+  requires inverse : u * seriesCoeff(a, 0) = R.one
+  shows RingUnit(powerSeriesRing(R), a)
+proof
+  refine ⟨_, seriesInverse(R, a, u), _, ?_⟩
+  . typecheck
+  . typecheck
+  . exact seriesInverse.mul with *
+
+theorem seriesUnit.of_constant_one (a : powerSeriesRing(R))
+  requires constant : seriesCoeff(a, 0) = R.one
+  shows RingUnit(powerSeriesRing(R), a)
+proof
+  have inverse : R.one * seriesCoeff(a, 0) = R.one
+    rw constant
+    ring
+  exact seriesUnit.of_constant_inverse with *
+
+theorem seriesUnit.inverse_of_constant_inverse
+    (a : powerSeriesRing(R), u : R)
+  requires inverse : u * seriesCoeff(a, 0) = R.one
+  shows a⁻¹ = seriesInverse(R, a, u)
+proof
+  have unit := seriesUnit.of_constant_inverse with *
+  have product := seriesInverse.mul with *
+  exact unitInverse.eq_of_mul with unit, product
+
+theorem seriesUnit.inverse (a : powerSeriesRing(R))
+  requires constant : seriesCoeff(a, 0) = R.one
+  shows a⁻¹ = seriesInverse(R, a, R.one)
+proof
+  have unit := seriesUnit.of_constant_one with *
+  have inverse : R.one * seriesCoeff(a, 0) = R.one
+    rw constant
+    ring
+  have product := seriesInverse.mul with *
+  exact unitInverse.eq_of_mul with unit, product
+
+end Inverses

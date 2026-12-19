@@ -1,0 +1,116 @@
+-- Ordinary generating functions and coefficient operations (ZF).
+-- Part of Cumulus, the Grace17 mathematics library.
+-- Copyright (c) 2026 Grant Passmore and the Cumulus contributors.
+-- Released under the Apache License 2.0. See LICENSE in the repository root.
+-- Authors: David Knothe
+
+module Grace.Cumulus.Combinatorics.GeneratingFunctions.Defs
+import Algebra.PowerSeries.Geometric
+
+section Rings
+variable (R : Set)
+hypothesis comm : CommRing(R)
+
+def ordinaryGeneratingFunction (a : Set) : Set := seriesOf(R, a)
+
+instance ordinaryGeneratingFunction.ring_mem (a : Set)
+  requires sequence : a : ℕ → R.carrier
+  shows ordinaryGeneratingFunction(R, a) ∈ powerSeriesRing(R)
+proof
+  unfold ordinaryGeneratingFunction
+  exact powerSeriesRing.mem_iff.backward with (seriesOf.mem with sequence)
+
+instance ordinaryGeneratingFunction.of_series (a : powerSeriesRing(R))
+  shows ordinaryGeneratingFunction(R, a) ∈ powerSeriesRing(R)
+proof
+  unfold ordinaryGeneratingFunction
+  unfold seriesOf
+  assumption
+
+theorem ordinaryGeneratingFunction.coeff (a : Set, n : Nat)
+  shows seriesCoeff(ordinaryGeneratingFunction(R, a), n) = a(n)
+proof
+  unfold ordinaryGeneratingFunction
+  exact seriesOf.coeff
+
+theorem ordinaryGeneratingFunction.add (a b : powerSeriesRing(R))
+  shows ordinaryGeneratingFunction(R, seriesAdd(R, a, b)) =
+    ordinaryGeneratingFunction(R, a) + ordinaryGeneratingFunction(R, b)
+proof
+  simp [ordinaryGeneratingFunction, seriesOf, powerSeriesRing.add_apply]
+
+theorem ordinaryGeneratingFunction.scale_coeff
+    (a : powerSeriesRing(R), c : R, n : Nat)
+  shows seriesCoeff(C(c) * a, n) = c * seriesCoeff(a, n)
+proof
+  exact powerSeriesRing.coeff_scale with *
+
+theorem ordinaryGeneratingFunction.shift_below
+    (a : powerSeriesRing(R), k n : Nat)
+  requires below : n < k
+  shows seriesCoeff(seriesX(R) ^ k * a, n) = R.zero
+proof
+  exact seriesX.mul_pow_coeff_below with *
+
+theorem ordinaryGeneratingFunction.shift_ge
+    (a : powerSeriesRing(R), k n : Nat)
+  requires above : k ≤ n
+  shows seriesCoeff(seriesX(R) ^ k * a, n) = seriesCoeff(a, sub(n, k))
+proof
+  exact seriesX.mul_pow_coeff_ge with *
+
+theorem ordinaryGeneratingFunction.convolution
+    (a b : powerSeriesRing(R), n : Nat)
+  shows seriesCoeff(a * b, n) =
+    finiteRingSum(succ(n), R.carrier, R.add, R.zero, R.neg, R.mul, R.one,
+      seriesDiagonal(R, a, b, n))
+proof
+  exact powerSeriesRing.coeff_mul with *
+
+-- Inclusive partial sums, so degree n contains a_0+...+a_n.
+def ringPartialSum (a : powerSeriesRing(R), n : Nat) : R :=
+  finiteRingSum(succ(n), R.carrier, R.add, R.zero, R.neg, R.mul, R.one,
+    restrict(a, succ(n)))
+proof
+  have memberA := powerSeriesRing.mem_iff.forward with *
+  have sequence := powerSeries.mem_iff.forward with memberA
+  have subset : succ(n) ⊆ ℕ
+    intros i hi
+    exact nat.omega.forward with (natural.member at succ(n) with hi)
+  have weights := restrict.domain_function at a, ℕ, R.carrier, succ(n) with *
+  have parts := CommRing.parts with comm
+  unfold ringPartialSum
+  exact finiteRingSum.closed with *
+
+theorem ordinaryGeneratingFunction.partial_sums
+    (a : powerSeriesRing(R), n : Nat)
+  shows seriesCoeff(a * seriesGeometric(R, R.one), n) =
+    ringPartialSum(R, a, n)
+proof
+  have memberA := powerSeriesRing.mem_iff.forward with *
+  have sequence := powerSeries.mem_iff.forward with memberA
+  have geom := powerSeriesRing.mem_iff.forward at R,
+    seriesGeometric(R, R.one) with *
+  have subset : succ(n) ⊆ ℕ
+    intros i hi
+    exact nat.omega.forward with (natural.member at succ(n) with hi)
+  have weights := restrict.domain_function with *
+  have diagonal := seriesDiagonal.function at R, a, seriesGeometric(R, R.one), n with *
+  have parts := CommRing.parts with comm
+  have entries : ∀ i ∈ succ(n),
+      seriesDiagonal(R, a, seriesGeometric(R, R.one), n)(i) =
+        restrict(a, succ(n))(i)
+    intros i hi
+    have natural := natural.member at succ(n) with hi
+    have difference := sub.closed at n, i
+    have one := seriesGeometric.one_coeff at R, sub(n, i) with *
+    unfold seriesCoeff at one
+    rw [(seriesDiagonal.value at R, a, seriesGeometric(R, R.one), n, i with *),
+      one, (restrict.domain_apply at a, ℕ, R.carrier, succ(n), i with *)]
+    have coefficient := seriesCoeff.mem at R, a, i with *
+    ring
+  rw powerSeriesRing.coeff_mul
+  unfold ringPartialSum
+  exact finiteRingSum.congr with *
+
+end Rings

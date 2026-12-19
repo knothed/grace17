@@ -1,0 +1,64 @@
+-- Partial sums from the Fibonacci denominator identity (ZF).
+-- Part of Cumulus, the Grace17 mathematics library.
+-- Copyright (c) 2026 Grant Passmore and the Cumulus contributors.
+-- Released under the Apache License 2.0. See LICENSE in the repository root.
+-- Authors: David Knothe
+
+module Grace.Cumulus.Algebra.PowerSeries.SecondOrderSum
+import PartialFractions
+
+section Rings
+variable (R : Set)
+hypothesis comm : CommRing(R)
+
+theorem secondOrder.partial_sum_series (a : powerSeriesRing(R))
+  requires equation : secondOrderDenominator(R) * a = seriesX(R)
+  shows seriesX(R) ^ 2 *
+      (a * seriesGeometric(R, R.one) + seriesGeometric(R, R.one)) =
+    a - seriesX(R)
+proof
+  have geometric : (Ring.one(powerSeriesRing(R)) - seriesX(R)) *
+      seriesGeometric(R, R.one) = Ring.one(powerSeriesRing(R))
+    unfold seriesX
+    exact seriesGeometric.mul with *
+  have unit : seriesCoeff(Ring.one(powerSeriesRing(R)) - seriesX(R), 0) = R.one
+    have positive : (0:N) < 1 by arith
+    unfold seriesX
+    exact seriesMonomial.denominator_constant with *
+  have first : (seriesX(R) ^ 2 *
+      (a * seriesGeometric(R, R.one) + seriesGeometric(R, R.one))) *
+      (Ring.one(powerSeriesRing(R)) - seriesX(R)) =
+      seriesX(R) ^ 2 * (a + Ring.one(powerSeriesRing(R)))
+    have rearrange : (seriesX(R) ^ 2 *
+        (a * seriesGeometric(R, R.one) + seriesGeometric(R, R.one))) *
+        (Ring.one(powerSeriesRing(R)) - seriesX(R)) =
+        (seriesX(R) ^ 2 * (a + Ring.one(powerSeriesRing(R)))) *
+          ((Ring.one(powerSeriesRing(R)) - seriesX(R)) *
+            seriesGeometric(R, R.one)) by ring
+    rw [rearrange, geometric]
+    ring
+  have second : (a - seriesX(R)) *
+      (Ring.one(powerSeriesRing(R)) - seriesX(R)) =
+      seriesX(R) ^ 2 * (a + Ring.one(powerSeriesRing(R)))
+    linear_combination equation
+  exact recurrence.unique with unit, first, second
+
+theorem secondOrder.partial_sum_coeff (a : powerSeriesRing(R), n : Nat)
+  requires equation : secondOrderDenominator(R) * a = seriesX(R)
+  shows seriesCoeff(a * seriesGeometric(R, R.one), n) + R.one =
+    seriesCoeff(a, n + 2)
+proof
+  have identity := secondOrder.partial_sum_series with equation
+  have coefficients : seriesCoeff(seriesX(R) ^ 2 *
+      (a * seriesGeometric(R, R.one) + seriesGeometric(R, R.one)), n + 2) =
+      seriesCoeff(a - seriesX(R), n + 2) by rw identity
+  have above : (2:N) ≤ n + 2 by arith
+  have sum : (2:N) + n = n + 2 by arith
+  have difference := sub.of_add_eq_left with sum
+  have different : n + 2 ≠ 1 by arith
+  rw [seriesX.mul_pow_coeff_ge with *, difference, powerSeriesRing.coeff_add,
+    seriesGeometric.one_coeff, powerSeriesRing.coeff_sub,
+    seriesX.coeff_other with *] at coefficients
+  linear_combination coefficients
+
+end Rings

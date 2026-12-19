@@ -1,0 +1,55 @@
+-- Formal coefficient comparison and ordinary ring calculation.
+-- Part of Cumulus, the Grace17 mathematics library.
+-- Copyright (c) 2026 Grant Passmore and the Cumulus contributors.
+-- Released under the Apache License 2.0. See LICENSE in the repository root.
+-- Authors: David Knothe
+
+module PowerSeries
+import Grace.Cumulus.Algebra.PowerSeries
+
+section Series
+variable (R : Set)
+hypothesis comm : CommRing(R)
+
+theorem square (a b : powerSeriesRing(R))
+  shows (a + b) ^ 2 = a ^ 2 + powerSeriesRing(R)[2] * a * b + b ^ 2
+proof
+  ring
+
+theorem shift_two (a : powerSeriesRing(R))
+  shows seriesCoeff(seriesX(R) ^ 2 * a, 2) = seriesCoeff(a, 0)
+proof
+  have bound : (2:N) ≤ 2 by arith
+  have shift := seriesX.mul_pow_coeff_ge with *
+  simpa [sub.self] using shift
+
+theorem below_shift (a : powerSeriesRing(R))
+  shows seriesCoeff(seriesX(R) ^ 2 * a, 1) = R.zero
+proof
+  have bound : (1:N) < 2 by arith
+  exact seriesX.mul_pow_coeff_below with *
+
+-- A coefficient inverse is supplied explicitly; the series ring is a ring.
+theorem inverse_product (a : powerSeriesRing(R), u : R)
+  requires constantInverse : u * seriesCoeff(a, 0) = R.one
+  shows a * a⁻¹ = Ring.one(powerSeriesRing(R))
+proof
+  have unit := seriesUnit.of_constant_inverse with *
+  have product := unitInverse.mul with *
+  have commute : a * a⁻¹ = a⁻¹ * a by ring
+  rwa commute
+
+theorem linear_denominator (c : R, n : Nat)
+  shows seriesCoeff((Ring.one(powerSeriesRing(R)) -
+      C(c) * seriesX(R))⁻¹, n) = c ^ n
+proof
+  rw seriesMonomial.linear
+  exact seriesGeometric.inverse_coeff with *
+
+theorem even_degrees (k : Nat)
+  shows seriesCoeff(seriesSpacedGeometric(R, 2), 2 * k) = R.one
+proof
+  have positive : (0:N) < 2 by arith
+  exact seriesSpacedGeometric.coeff_multiple with *
+
+end Series

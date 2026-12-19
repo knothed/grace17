@@ -1,0 +1,267 @@
+-- Univariate sparse polynomials embedded in formal power series (ZF).
+-- Part of Cumulus, the Grace17 mathematics library.
+-- Copyright (c) 2026 Grant Passmore and the Cumulus contributors.
+-- Released under the Apache License 2.0. See LICENSE in the repository root.
+-- Authors: David Knothe
+
+module Grace.Cumulus.Algebra.PowerSeries.Polynomial
+import Constants
+import Algebra.Polynomial.Bundled
+import Algebra.Polynomial.EvaluationOver
+
+-- A monomial in a singleton variable set is determined by its one exponent.
+theorem singletonMonomial.recover (m : Set)
+  requires monomial : m ∈ monomials({0})
+  shows coefficientSingle({0}, ℕ, 0, m(0), 0) = m
+proof
+  have index := singleton.self at 0
+  have degree := monomials.exponent with *
+  have first := monomialSingle.member at {0}, 0, m(0) with *
+  have zero := nat.omega.forward at 0 with *
+  have natural := nat.omega.forward at m(0) with *
+  apply monomials.ext with first, monomial
+  intros i hi
+  have same := singleton.membership.forward with hi
+  rw same
+  exact coefficientSingle.same with *
+
+section Rings
+variable (R : Set)
+hypothesis comm : CommRing(R)
+notation ring K := (R.carrier, R.add, R.zero, R.neg, R.mul, R.one)
+notation ring S := (Ring.carrier(powerSeriesRing(R)), Ring.add(powerSeriesRing(R)),
+  Ring.zero(powerSeriesRing(R)), Ring.neg(powerSeriesRing(R)),
+  Ring.mul(powerSeriesRing(R)), Ring.one(powerSeriesRing(R)))
+notation ring P := K[{0}]
+notation ring Q := S[{0}]
+
+defgraph polynomialSeriesCharacter (m ∈ monomials({0})) :
+    Ring.carrier(powerSeriesRing(R)) := seriesMonomial(R, R.one, m(0))
+proof
+  have index := singleton.self at 0
+  have degree := monomials.exponent at {0}, m, 0 with *
+  exact seriesMonomial.ring_mem with *
+
+theorem polynomialSeriesCharacter.character
+  shows MonomialCharacter({0}, Ring.carrier(powerSeriesRing(R)), Ring.mul(powerSeriesRing(R)), Ring.one(powerSeriesRing(R)),
+    polynomialSeriesCharacter(R))
+proof
+  have function := polynomialSeriesCharacter.function at R with *
+  have oneIn := Ring.one_mem at R with *
+  have index := singleton.self at 0
+  have unit := monomialOne.member at {0}
+  have unitValue := monomialOne.value at {0}, 0 with *
+  have unital : polynomialSeriesCharacter(R)(monomialOne({0})) = Ring.one(powerSeriesRing(R))
+    rw [(polynomialSeriesCharacter.value at R, monomialOne({0}) with *),
+      unitValue, powerSeriesRing.one]
+    simp [seriesOne, seriesConstant]
+  refine ⟨function, unital, ?_⟩
+  intros m hm q hq
+  have firstDegree := monomials.exponent at {0}, m, 0 with *
+  have secondDegree := monomials.exponent at {0}, q, 0 with *
+  have product := monomialProduct.member at {0}, m, q with *
+  have value := monomialProduct.value at {0}, m, q, 0 with *
+  have first := seriesMonomial.ring_mem at R, R.one, m(0) with *
+  have second := seriesMonomial.ring_mem at R, R.one, q(0) with *
+  rw [(polynomialSeriesCharacter.value at R, monomialProduct({0}, m, q) with *),
+    (polynomialSeriesCharacter.value at R, m with *),
+    (polynomialSeriesCharacter.value at R, q with *), value,
+    powerSeriesRing.mul_apply, seriesMonomial.mul]
+  have unitProduct : R[1] * R[1] = R[1] by ring
+  rw unitProduct
+  rfl
+
+-- First map coefficients to constant series, then evaluate the monomial
+-- character m ↦ X^(m(0)) using the existing polynomial evaluation engine.
+def polynomialToSeries : Set :=
+  compose(polynomialEvaluate({0}, Ring.carrier(powerSeriesRing(R)),
+      Ring.add(powerSeriesRing(R)), Ring.zero(powerSeriesRing(R)),
+      Ring.neg(powerSeriesRing(R)), Ring.mul(powerSeriesRing(R)),
+      Ring.one(powerSeriesRing(R)), polynomialSeriesCharacter(R)),
+    polynomialMap({0}, K, S, seriesConstantHom(R)),
+    polynomials({0}, R.carrier, R.zero), polynomials({0}, Ring.carrier(powerSeriesRing(R)), Ring.zero(powerSeriesRing(R))), Ring.carrier(powerSeriesRing(R)))
+
+theorem polynomialToSeries.parts
+  shows IsRingHom(polynomialToSeries(R), P, S)
+proof
+  have source := CommRing.parts with comm
+  have target := CommRing.parts at powerSeriesRing(R) with *
+  have constants := seriesConstantHom.hom with *
+  have coefficientHom := RingHom.parts with constants
+  have character := polynomialSeriesCharacter.character with *
+  have mapped := polynomialMap.hom at {0}, R.carrier, R.add, R.zero,
+    R.neg, R.mul, R.one, Ring.carrier(powerSeriesRing(R)), Ring.add(powerSeriesRing(R)), Ring.zero(powerSeriesRing(R)), Ring.neg(powerSeriesRing(R)), Ring.mul(powerSeriesRing(R)), Ring.one(powerSeriesRing(R)),
+    seriesConstantHom(R) with *
+  have evaluated := polynomialEvaluate.hom at {0}, Ring.carrier(powerSeriesRing(R)), Ring.add(powerSeriesRing(R)),
+    Ring.zero(powerSeriesRing(R)), Ring.neg(powerSeriesRing(R)), Ring.mul(powerSeriesRing(R)), Ring.one(powerSeriesRing(R)), polynomialSeriesCharacter(R) with *
+  unfold polynomialToSeries
+  exact IsRingHom.compose with evaluated, mapped
+
+theorem polynomialToSeries.hom
+  shows polynomialToSeries(R) : polynomialRing(R, {0}) →+* powerSeriesRing(R)
+proof
+  have target := powerSeriesRing.comm_ring at R with *
+  have parts := polynomialToSeries.parts at R with *
+  exact RingHom.polynomial_of_parts with comm, target, parts
+
+theorem polynomialToSeries.term (c m : Set)
+  requires coefficient : c ∈ R
+  requires monomial : m ∈ monomials({0})
+  shows polynomialToSeries(R)(polynomialTerm({0}, R.carrier, R.zero, c, m)) =
+    seriesMonomial(R, c, m(0))
+proof
+  have source := CommRing.parts with comm
+  have target := CommRing.parts at powerSeriesRing(R) with *
+  have constants := seriesConstantHom.hom with *
+  have coefficientHom := RingHom.parts with constants
+  have character := polynomialSeriesCharacter.function at R with *
+  have index := singleton.self at 0
+  have degree := monomials.exponent with *
+  have polynomial := polynomialTerm.member at {0}, R.carrier, R.zero, c, m with *
+  have mapped := polynomialMap.hom at {0}, R.carrier, R.add, R.zero,
+    R.neg, R.mul, R.one, Ring.carrier(powerSeriesRing(R)), Ring.add(powerSeriesRing(R)), Ring.zero(powerSeriesRing(R)), Ring.neg(powerSeriesRing(R)), Ring.mul(powerSeriesRing(R)), Ring.one(powerSeriesRing(R)),
+    seriesConstantHom(R) with *
+  have mapFunction := IsRingHom.function with mapped
+  have evalFunction := polynomialEvaluate.function at {0}, Ring.carrier(powerSeriesRing(R)),
+    Ring.add(powerSeriesRing(R)), Ring.zero(powerSeriesRing(R)), Ring.neg(powerSeriesRing(R)), Ring.mul(powerSeriesRing(R)), Ring.one(powerSeriesRing(R)), polynomialSeriesCharacter(R) with *
+  have term := polynomialMap.term at {0}, R.carrier, R.add, R.zero, R.neg,
+    R.mul, R.one, Ring.carrier(powerSeriesRing(R)), Ring.add(powerSeriesRing(R)), Ring.zero(powerSeriesRing(R)), Ring.neg(powerSeriesRing(R)), Ring.mul(powerSeriesRing(R)), Ring.one(powerSeriesRing(R)),
+    seriesConstantHom(R), c, m with *
+  have image := RingHom.map_mem with constants, coefficient
+  have evaluated := polynomialEvaluate.term at {0}, Ring.carrier(powerSeriesRing(R)), Ring.add(powerSeriesRing(R)),
+    Ring.zero(powerSeriesRing(R)), Ring.neg(powerSeriesRing(R)), Ring.mul(powerSeriesRing(R)), Ring.one(powerSeriesRing(R)), polynomialSeriesCharacter(R),
+    seriesConstantHom(R)(c), m with *
+  have constant := seriesConstant.ring_mem at R, c with *
+  have monomialSeries := seriesMonomial.ring_mem at R, R.one, m(0) with *
+  unfold polynomialToSeries
+  rw [compose.apply, term, evaluated,
+    (seriesConstantHom.value at R, c with *),
+    (polynomialSeriesCharacter.value at R, m with *), powerSeriesRing.mul_apply]
+  unfold seriesConstant
+  rw seriesMonomial.mul
+  have unit : c * R[1] = c by ring
+  have degreeUnit : (0:N) + m(0) = m(0) by arith
+  rw [unit, degreeUnit]
+  rfl
+
+-- Polynomial induction transfers every sparse coefficient to its series.
+def polynomialsWithSeriesCoefficients : Set :=
+  {p ∈ polynomials({0}, R.carrier, R.zero) | ∀ n ∈ ℕ,
+    seriesCoeff(polynomialToSeries(R)(p), n) =
+      p(coefficientSingle({0}, ℕ, 0, n, 0))}
+
+theorem polynomialToSeries.coeff (p : Set, n : Nat)
+  requires polynomial : p ∈ polynomials({0}, R.carrier, R.zero)
+  shows seriesCoeff(polynomialToSeries(R)(p), n) =
+    p(coefficientSingle({0}, ℕ, 0, n, 0))
+proof
+  have parts := CommRing.parts with comm
+  have hom := polynomialToSeries.parts at R with *
+  have function := IsRingHom.function with hom
+  have zeroIn := Ring.zero_mem at R with *
+  have index := singleton.self at 0
+  have base : constantFunction(monomials({0}), R.carrier, R.zero)
+      ∈ polynomialsWithSeriesCoefficients(R)
+    have zeroPolynomial := polynomials.zero at {0}, R.carrier, R.add, R.zero,
+      R.neg, R.mul, R.one with *
+    apply polynomialsWithSeriesCoefficients.membership.backward
+    refine ⟨zeroPolynomial, ?_⟩
+    intros j hj
+    have jNat := nat.omega.backward with hj
+    have monomial := monomialSingle.member at {0}, 0, j with *
+    have mappedZero := IsRingHom.zero with hom
+    have constant := constantFunction.apply at monomials({0}), R.carrier,
+      coefficientSingle({0}, ℕ, 0, j, 0), R.zero with *
+    rw [mappedZero, powerSeriesRing.zero, constant]
+    exact seriesZero.coeff with *
+  have terms : ∀ c ∈ R.carrier, ∀ m ∈ monomials({0}),
+      polynomialTerm({0}, R.carrier, R.zero, c, m)
+        ∈ polynomialsWithSeriesCoefficients(R)
+    intros c hc m hm
+    have term := polynomialTerm.member at {0}, R.carrier, R.zero, c, m with *
+    have degree := monomials.exponent at {0}, m, 0 with *
+    have recover := singletonMonomial.recover with hm
+    have mapped := polynomialToSeries.term at R, c, m with *
+    apply polynomialsWithSeriesCoefficients.membership.backward
+    refine ⟨term, ?_⟩
+    intros j hj
+    have jNat := nat.omega.backward with hj
+    have monomial := monomialSingle.member at {0}, 0, j with *
+    rw mapped
+    by_cases same : j = m(0)
+    . have equal : coefficientSingle({0}, ℕ, 0, j, 0) = m by cc
+      rw [equal, same, (seriesMonomial.coeff_same at R, c, m(0) with *)]
+      symm
+      exact polynomialTerm.same with *
+    . have different : coefficientSingle({0}, ℕ, 0, j, 0) ≠ m
+        intro equal
+        have natural := nat.omega.forward at j with *
+        have value := coefficientSingle.same at {0}, ℕ, 0, j, 0 with *
+        have impossible : j = m(0) by cc
+        exact same with impossible
+      rw [(seriesMonomial.coeff_other at R, c, m(0), j with *),
+        (polynomialTerm.other at {0}, R.carrier, R.zero, c, m,
+          coefficientSingle({0}, ℕ, 0, j, 0) with *)]
+      rfl
+  have sums : ∀ f ∈ polynomialsWithSeriesCoefficients(R),
+      ∀ g ∈ polynomialsWithSeriesCoefficients(R),
+      coefficientAdd(monomials({0}), R.carrier, R.add, R.zero, R.neg,
+        R.mul, R.one, f, g) ∈ polynomialsWithSeriesCoefficients(R)
+    intros f hf g hg
+    have first := polynomialsWithSeriesCoefficients.membership.forward with hf
+    have second := polynomialsWithSeriesCoefficients.membership.forward with hg
+    have fIn := first.left
+    have gIn := second.left
+    have fFunction := polynomials.function with fIn
+    have gFunction := polynomials.function with gIn
+    have sum := polynomials.add at {0}, R.carrier, R.add, R.zero, R.neg,
+      R.mul, R.one, f, g with *
+    have fSeries := powerSeriesRing.mem_iff.forward at R, polynomialToSeries(R)(f) with *
+    have gSeries := powerSeriesRing.mem_iff.forward at R, polynomialToSeries(R)(g) with *
+    have mapped := IsRingHom.add with hom, fIn, gIn
+    have addValue := polynomialAdd.apply at {0}, R.carrier, R.add, R.zero,
+      R.neg, R.mul, R.one, f, g with *
+    rw addValue at mapped
+    apply polynomialsWithSeriesCoefficients.membership.backward
+    refine ⟨sum, ?_⟩
+    intros j hj
+    have jNat := nat.omega.backward with hj
+    have monomial := monomialSingle.member at {0}, 0, j with *
+    have fCoeff := first.right with j, hj
+    have gCoeff := second.right with j, hj
+    rw mapped
+    rw [(powerSeriesRing.add_apply at R, polynomialToSeries(R)(f), polynomialToSeries(R)(g) with *),
+      (seriesAdd.coeff at R, polynomialToSeries(R)(f), polynomialToSeries(R)(g), j with *),
+      fCoeff, gCoeff]
+    symm
+    exact coefficientAdd.value with *
+  have generated := polynomials.induction at {0}, R.carrier, R.add, R.zero,
+    R.neg, R.mul, R.one, polynomialsWithSeriesCoefficients(R), p with *
+  have coefficients := polynomialsWithSeriesCoefficients.membership.forward with generated
+  have natural := nat.omega.forward at n with *
+  exact coefficients.right with n, natural
+
+theorem polynomialToSeries.injective
+  shows InjectiveBetween(polynomialToSeries(R),
+    Ring.carrier(polynomialRing(R, {0})), Ring.carrier(powerSeriesRing(R)))
+proof
+  have hom := polynomialToSeries.hom with *
+  have parts := polynomialToSeries.parts with *
+  have function : polynomialToSeries(R) : Ring.carrier(polynomialRing(R, {0})) →
+      Ring.carrier(powerSeriesRing(R))
+    rw polynomialRing.carrierOf
+    exact IsRingHom.function with parts
+  apply Injective.of_pointwise with function
+  intros p hp q hq same
+  have pIn : p ∈ polynomials({0}, R.carrier, R.zero) by rwa polynomialRing.carrierOf at hp
+  have qIn : q ∈ polynomials({0}, R.carrier, R.zero) by rwa polynomialRing.carrierOf at hq
+  apply polynomials.ext with pIn, qIn
+  intros m hm
+  have index := singleton.self at 0
+  have degree := monomials.exponent with *
+  have recover := singletonMonomial.recover with hm
+  have first := polynomialToSeries.coeff at R, p, m(0) with *
+  have second := polynomialToSeries.coeff at R, q, m(0) with *
+  cc
+
+end Rings

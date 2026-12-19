@@ -1,0 +1,70 @@
+-- Finite geometric sums and their telescoping identity (ZF).
+-- Part of Cumulus, the Grace17 mathematics library.
+-- Copyright (c) 2026 Grant Passmore and the Cumulus contributors.
+-- Released under the Apache License 2.0. See LICENSE in the repository root.
+-- Authors: David Knothe
+
+module Grace.Cumulus.Algebra.Ring.GeometricSum
+import Pow
+import IndexedSum
+
+def geometricSum (R x : Set, n : Nat) → Set
+  | R, x, zero => Ring.zero(R)
+  | R, x, succ(k) => call2(Ring.add(R), geometricSum(R, x, k), Ring.pow(R, x, k))
+
+section Rings
+variable (R : Set)
+hypothesis comm : CommRing(R)
+
+instance geometricSum.mem (x : R, n : Nat)
+  shows geometricSum(R, x, n) ∈ R
+proof
+  induction n
+  | zero =>
+    rw geometricSum
+    typecheck
+  | succ(k) using ih =>
+    rw geometricSum
+    typecheck
+
+theorem geometricSum.zero (x : R)
+  shows geometricSum(R, x, 0) = R[0]
+proof
+  rw geometricSum
+
+theorem geometricSum.succ (x : R, n : Nat)
+  shows geometricSum(R, x, succ(n)) = geometricSum(R, x, n) + x ^ n
+proof
+  rw geometricSum
+
+defgraph geometricPowers (x : Set) (n ∈ ℕ) : R.carrier := Ring.pow(R, x, n)
+requires value : x ∈ R
+proof
+  have natural := nat.omega.backward with member
+  typecheck
+
+theorem geometricSum.indexed (x : R, n : Nat)
+  shows geometricSum(R, x, n) =
+    indexedRingSum(geometricPowers(R, x), identity(ℕ), R.add, R.zero, n)
+proof
+  induction n
+  | zero => simp [geometricSum, indexedRingSum]
+  | succ(k) using ih =>
+    have index := nat.omega.forward at k with *
+    rw [geometricSum.succ, indexedRingSum, (identity.apply at k, ℕ with *),
+      (geometricPowers.value at R, x, k with *), ih]
+    rfl
+
+theorem geometricSum.mul (x : R, n : Nat)
+  shows (R[1] - x) * geometricSum(R, x, n) = R[1] - x ^ n
+proof
+  induction n
+  | zero =>
+    rw [geometricSum.zero, Ring.pow_zero]
+    ring
+  | succ(k) using ih =>
+    have degree : succ(k) = k + (1:N) by arith
+    rw [geometricSum.succ, degree, Ring.pow_succ]
+    linear_combination ih
+
+end Rings

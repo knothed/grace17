@@ -1,0 +1,183 @@
+-- The recurrence a_(n+2)=a_n+a_(n+1) with arbitrary starts (ZF).
+-- Part of Cumulus, the Grace17 mathematics library.
+-- Copyright (c) 2026 Grant Passmore and the Cumulus contributors.
+-- Released under the Apache License 2.0. See LICENSE in the repository root.
+-- Authors: David Knothe
+
+module Grace.Cumulus.Algebra.PowerSeries.SecondOrder
+import Recurrence
+import Geometric
+
+section Rings
+variable (R : Set)
+hypothesis comm : CommRing(R)
+
+section NumeratorNotation
+notation ring S := (Ring.carrier(powerSeriesRing(R)),
+  Ring.add(powerSeriesRing(R)), Ring.zero(powerSeriesRing(R)),
+  Ring.neg(powerSeriesRing(R)), Ring.mul(powerSeriesRing(R)),
+  Ring.one(powerSeriesRing(R)))
+
+def secondOrderDenominator : powerSeriesRing(R) :=
+  1 - seriesX(R) - seriesX(R) ^ 2
+
+def secondOrderNumerator (u v : R) : powerSeriesRing(R) :=
+  C(u) + C(R[v - u]) * seriesX(R)
+
+end NumeratorNotation
+
+-- This bridge is used by the coefficient interface during expansion.
+theorem secondOrderDenominator.expand
+  shows secondOrderDenominator(R) = Ring.one(powerSeriesRing(R)) -
+    seriesX(R) - seriesX(R) ^ 2
+proof
+  simp [secondOrderDenominator, Ring.sub, Ring.pow]
+
+theorem secondOrderDenominator.type
+  shows secondOrderDenominator(R) ∈ powerSeriesRing(R)
+proof
+  rw secondOrderDenominator.expand
+  typecheck
+
+theorem secondOrderDenominator.constant
+  shows seriesCoeff(secondOrderDenominator(R), 0) = R.one
+proof
+  have different : (0:N) ≠ 1 by arith
+  have other : (0:N) ≠ 2 by arith
+  rw secondOrderDenominator.expand
+  rw [powerSeriesRing.coeff_sub, powerSeriesRing.coeff_sub,
+    powerSeriesRing.coeff_one, (seriesOne.coeff_zero at R with *),
+    (seriesX.coeff_other at R, 0 with *), seriesX.pow_coeff_other with *]
+  ring
+
+theorem secondOrderDenominator.coeff_zero (a : powerSeriesRing(R))
+  shows seriesCoeff(secondOrderDenominator(R) * a, 0) = seriesCoeff(a, 0)
+proof
+  have first : (0:N) < 1 by arith
+  have second : (0:N) < 2 by arith
+  have xPower : seriesX(R) ^ 1 = seriesX(R) by rw Ring.pow_one
+  have shift := seriesX.mul_pow_coeff_below at R, a, 1, 0 with *
+  rw xPower at shift
+  have expand : secondOrderDenominator(R) * a =
+      a - seriesX(R) * a - seriesX(R) ^ 2 * a
+    rw secondOrderDenominator.expand
+    ring
+  rw [expand, powerSeriesRing.coeff_sub, powerSeriesRing.coeff_sub,
+    shift, seriesX.mul_pow_coeff_below with *]
+  ring
+
+theorem secondOrderDenominator.coeff_one (a : powerSeriesRing(R))
+  shows seriesCoeff(secondOrderDenominator(R) * a, 1) =
+    seriesCoeff(a, 1) - seriesCoeff(a, 0)
+proof
+  have first : (1:N) ≤ 1 by arith
+  have second : (1:N) < 2 by arith
+  have xPower : seriesX(R) ^ 1 = seriesX(R) by rw Ring.pow_one
+  have shift := seriesX.mul_pow_coeff_ge with *
+  rw xPower at shift
+  have expand : secondOrderDenominator(R) * a =
+      a - seriesX(R) * a - seriesX(R) ^ 2 * a
+    rw secondOrderDenominator.expand
+    ring
+  rw [expand, powerSeriesRing.coeff_sub, powerSeriesRing.coeff_sub,
+    shift, seriesX.mul_pow_coeff_below with *]
+  ring
+
+theorem secondOrderDenominator.coeff_step (a : powerSeriesRing(R), n : Nat)
+  shows seriesCoeff(secondOrderDenominator(R) * a, n + 2) =
+    seriesCoeff(a, n + 2) - seriesCoeff(a, n + 1) - seriesCoeff(a, n)
+proof
+  have first : (1:N) ≤ n + 2 by arith
+  have second : (2:N) ≤ n + 2 by arith
+  have sumOne : (1:N) + (n + 1) = n + 2 by arith
+  have sumTwo : (2:N) + n = n + 2 by arith
+  have diffOne := sub.of_add_eq_left with sumOne
+  have diffTwo := sub.of_add_eq_left with sumTwo
+  have xPower : seriesX(R) ^ 1 = seriesX(R) by rw Ring.pow_one
+  have shift := seriesX.mul_pow_coeff_ge at R, a, 1, n + 2 with *
+  rw [xPower, diffOne] at shift
+  have expand : secondOrderDenominator(R) * a =
+      a - seriesX(R) * a - seriesX(R) ^ 2 * a
+    rw secondOrderDenominator.expand
+    ring
+  rw [expand, powerSeriesRing.coeff_sub, powerSeriesRing.coeff_sub,
+    shift, (seriesX.mul_pow_coeff_ge at R, a, 2, n + 2 with *), diffTwo]
+  rfl
+
+theorem secondOrderNumerator.coeff_zero (u v : R)
+  shows seriesCoeff(secondOrderNumerator(R, u, v), 0) = u
+proof
+  have different : (0:N) ≠ 1 by arith
+  unfold secondOrderNumerator
+  rw [powerSeriesRing.coeff_add, seriesConstant.coeff_zero,
+    powerSeriesRing.coeff_scale, seriesX.coeff_other with *]
+  ring
+
+theorem secondOrderNumerator.coeff_one (u v : R)
+  shows seriesCoeff(secondOrderNumerator(R, u, v), 1) = v - u
+proof
+  unfold secondOrderNumerator
+  rw [powerSeriesRing.coeff_add, (seriesConstant.coeff_succ at R, u, 0 with *),
+    powerSeriesRing.coeff_scale, seriesX.coeff_one]
+  ring
+
+theorem secondOrderNumerator.coeff_step (u v : R, n : Nat)
+  shows seriesCoeff(secondOrderNumerator(R, u, v), n + 2) = R.zero
+proof
+  have different : n + 2 ≠ 1 by arith
+  have successor : n + 2 = succ(n + 1) by arith
+  unfold secondOrderNumerator
+  rw [powerSeriesRing.coeff_add, powerSeriesRing.coeff_scale,
+    seriesX.coeff_other with *, successor, seriesConstant.coeff_succ]
+  ring
+
+theorem secondOrder.equation (a : powerSeriesRing(R), u v : R)
+  requires initialZero : seriesCoeff(a, 0) = u
+  requires initialOne : seriesCoeff(a, 1) = v
+  requires recurrence : ∀ n ∈ ℕ, seriesCoeff(a, n + 2) =
+    seriesCoeff(a, n) + seriesCoeff(a, n + 1)
+  shows secondOrderDenominator(R) * a = secondOrderNumerator(R, u, v)
+proof
+  apply powerSeriesRing.ext
+  intros n hn
+  have natural := nat.omega.backward with hn
+  have casesN := natural.zero_or_successor with natural
+  cases casesN with zero | positive
+  . rw [zero, secondOrderDenominator.coeff_zero,
+      secondOrderNumerator.coeff_zero, initialZero]
+    rfl
+  . obtain ⟨k, kNat, shape⟩ := positive
+    have casesK := natural.zero_or_successor with kNat
+    cases casesK with zeroK | positiveK
+    . have index : n = 1 by arith
+      rw [index, secondOrderDenominator.coeff_one,
+        secondOrderNumerator.coeff_one, initialZero, initialOne]
+      rfl
+    . obtain ⟨j, jNat, shapeK⟩ := positiveK
+      have index : n = j + 2 by arith
+      have member := nat.omega.forward at j with *
+      have step := recurrence with j, member
+      rw [index, secondOrderDenominator.coeff_step, secondOrderNumerator.coeff_step]
+      rw step
+      ring
+
+theorem secondOrder.rational (a : powerSeriesRing(R), u v : R)
+  requires initialZero : seriesCoeff(a, 0) = u
+  requires initialOne : seriesCoeff(a, 1) = v
+  requires recurrence : ∀ n ∈ ℕ, seriesCoeff(a, n + 2) =
+    seriesCoeff(a, n) + seriesCoeff(a, n + 1)
+  shows a = secondOrderNumerator(R, u, v) *
+    secondOrderDenominator(R)⁻¹
+proof
+  have equation := secondOrder.equation with *
+  have unit := secondOrderDenominator.constant with *
+  have invertible := seriesUnit.of_constant_one with *
+  have solution := recurrence.solution at R, secondOrderDenominator(R),
+    secondOrderNumerator(R, u, v) with *
+  have commuted : a * secondOrderDenominator(R) = secondOrderNumerator(R, u, v)
+    have commute : a * secondOrderDenominator(R) =
+        secondOrderDenominator(R) * a by ring
+    rwa commute
+  exact recurrence.unique with unit, commuted, solution
+
+end Rings

@@ -1,0 +1,52 @@
+-- The bundled integer to real ring homomorphism (ZF).
+-- Part of Cumulus, the Grace17 mathematics library.
+-- Copyright (c) 2026 Grant Passmore and the Cumulus contributors.
+-- Released under the Apache License 2.0. See LICENSE in the repository root.
+-- Authors: David Knothe
+
+module Grace.Cumulus.Real.IntegerHom
+import Integer
+import Field
+import Algebra.Ring.Integer
+
+defgraph integerRealHom (z ∈ Ring.carrier(integerRing)) : Ring.carrier(realRing) :=
+  realInt(z)
+proof
+  rw integerRing.carrier at member
+  have integer : Integer(z) by simpa [Integer] using member
+  rw realRing.carrierOf
+  exact realInt.real with *
+
+theorem integerRealHom.hom
+  shows integerRealHom : integerRing →+* realRing
+proof
+  have function := integerRealHom.function
+  have additive : ∀ a b ∈ integerRing,
+      integerRealHom(a + b) = integerRealHom(a) + integerRealHom(b)
+    intros a ha b hb
+    have ia : Integer(a) by simpa [Integer, integerRing, Ring.mk.carrier] using ha
+    have ib : Integer(b) by simpa [Integer, integerRing, Ring.mk.carrier] using hb
+    rw [integerRealHom.value, integerRealHom.value, integerRealHom.value]
+    simpa [integerRing, realRing, Ring.mk.add, integerAddValue.notation,
+      realAddValue] using realInt.add with ia, ib
+  have multiplicative : ∀ a b ∈ integerRing,
+      integerRealHom(a * b) = integerRealHom(a) * integerRealHom(b)
+    intros a ha b hb
+    have ia : Integer(a) by simpa [Integer, integerRing, Ring.mk.carrier] using ha
+    have ib : Integer(b) by simpa [Integer, integerRing, Ring.mk.carrier] using hb
+    rw [integerRealHom.value, integerRealHom.value, integerRealHom.value]
+    simpa [integerRing, realRing, Ring.mk.mul, integerMulValue.notation,
+      realMulValue] using realInt.mul with ia, ib
+  have unital : integerRealHom(Ring.one(integerRing)) = Ring.one(realRing)
+    rw integerRealHom.value
+    simpa [integerRing, realRing, Ring.mk.one] using realInt.one
+  exact RingHom.mk with *
+
+theorem integerRealHom.nat (n : Nat)
+  shows integerRealHom(integerOfNat(n)) = realNat(n)
+proof
+  have member : integerOfNat(n) ∈ Ring.carrier(integerRing)
+    rw integerRing.carrier
+    exact integerOfNat.integer with *
+  rw integerRealHom.value
+  exact realInt.nat with *

@@ -1,0 +1,173 @@
+-- Fibonacci and Lucas rational generating functions (ZF).
+-- Part of Cumulus, the Grace17 mathematics library.
+-- Copyright (c) 2026 Grant Passmore and the Cumulus contributors.
+-- Released under the Apache License 2.0. See LICENSE in the repository root.
+-- Authors: David Knothe
+
+module Grace.Cumulus.Combinatorics.GeneratingFunctions.Fibonacci
+import Counting
+import Combinatorics.Lucas
+import Algebra.PowerSeries.SecondOrderSum
+
+section Series
+notation ring S := (Ring.carrier(powerSeriesRing(integerRing)),
+  Ring.add(powerSeriesRing(integerRing)), Ring.zero(powerSeriesRing(integerRing)),
+  Ring.neg(powerSeriesRing(integerRing)), Ring.mul(powerSeriesRing(integerRing)),
+  Ring.one(powerSeriesRing(integerRing)))
+
+def X : powerSeriesRing(integerRing) := seriesX(integerRing)
+
+defgraph fibonacciSequence (n ∈ ℕ) : ℕ := fibonacci(n)
+proof
+  have natural := nat.omega.backward with member
+  exact nat.omega.forward with (fibonacci.natural with *)
+
+defgraph lucasSequence (n ∈ ℕ) : ℕ := lucas(n)
+proof
+  have natural := nat.omega.backward with member
+  exact nat.omega.forward with (lucas.natural with *)
+
+def fibonacciSeries : powerSeriesRing(integerRing) := countingSeries(fibonacciSequence)
+def lucasSeries : powerSeriesRing(integerRing) := countingSeries(lucasSequence)
+
+theorem fibonacciSeries.coeff (n : Nat)
+  shows seriesCoeff(fibonacciSeries, n) = integerOfNat(fibonacci(n))
+proof
+  have index := nat.omega.forward at n with *
+  unfold fibonacciSeries
+  rw [countingSeries.coeff, fibonacciSequence.value]
+  rfl
+
+theorem lucasSeries.coeff (n : Nat)
+  shows seriesCoeff(lucasSeries, n) = integerOfNat(lucas(n))
+proof
+  have index := nat.omega.forward at n with *
+  unfold lucasSeries
+  rw [countingSeries.coeff, lucasSequence.value]
+  rfl
+
+theorem lucasSeries.numerator
+  shows secondOrderNumerator(integerRing, integerOfNat(2), integerOfNat(1)) =
+    2 - X
+proof
+  have double := integerOfNat.add at (1:N), (1:N)
+  have twoNat : (1:N) + (1:N) = (2:N) by compute
+  rw twoNat at double
+  have two : integerOfNat(2) = integerRing[Ring.one(integerRing) + Ring.one(integerRing)]
+    simpa [integerOfNat.one, integerRing, Ring.mk.add, Ring.mk.one,
+      integerAddValue.notation] using double
+  have one : integerOfNat(1) = Ring.one(integerRing) by simp [integerOfNat.one, integerRing, Ring.mk.one]
+  have scalar : integerRing[integerOfNat(1) - integerOfNat(2)] =
+      Ring.neg(integerRing)(Ring.one(integerRing))
+    rw [one, two]
+    ring
+  have twoConstant : C(integerOfNat(2)) = S[2]
+    rw [← integerRing.numeral, seriesConstant.numeral]
+    rfl
+  unfold secondOrderNumerator
+  rw [scalar, seriesMonomial.linear, seriesMonomial.neg_one, twoConstant]
+  unfold X
+  ring
+
+theorem fibonacciSeries.denominator_mul
+  shows (secondOrderDenominator(integerRing) * fibonacciSeries) = X
+proof
+  unfold X
+  have initialZero : seriesCoeff(fibonacciSeries, 0) = Ring.zero(integerRing)
+    rw [fibonacciSeries.coeff, fibonacci.zero, integerOfNat.zero]
+    simp [integerRing, Ring.mk.zero]
+  have initialOne : seriesCoeff(fibonacciSeries, 1) = Ring.one(integerRing)
+    rw [fibonacciSeries.coeff, fibonacci.one, integerOfNat.one]
+    simp [integerRing, Ring.mk.one]
+  have recurrence : ∀ n ∈ ℕ, seriesCoeff(fibonacciSeries, n + 2) =
+      integerRing[seriesCoeff(fibonacciSeries, n) + seriesCoeff(fibonacciSeries, n + 1)]
+    intros n hn
+    have natural := nat.omega.backward with hn
+    rw [fibonacciSeries.coeff, fibonacciSeries.coeff, fibonacciSeries.coeff,
+      fibonacci.succ_succ, integerOfNat.add]
+    simp [integerRing, Ring.mk.add, integerAddValue.notation]
+  have equation := secondOrder.equation at integerRing, fibonacciSeries,
+    Ring.zero(integerRing), Ring.one(integerRing) with *
+  have numerator : secondOrderNumerator(integerRing,
+      Ring.zero(integerRing), Ring.one(integerRing)) = seriesX(integerRing)
+    unfold secondOrderNumerator
+    have scalar : integerRing[Ring.one(integerRing) - Ring.zero(integerRing)] =
+        Ring.one(integerRing) by ring
+    rw [scalar, seriesConstant.ring_zero, seriesConstant.ring_one]
+    unfold seriesX
+    ring
+  rwa numerator at equation
+
+theorem lucasSeries.denominator_mul
+  shows (secondOrderDenominator(integerRing) * lucasSeries) =
+    2 - X
+proof
+  have initialZero : seriesCoeff(lucasSeries, 0) = integerOfNat(2)
+    rw [lucasSeries.coeff, lucas.zero]
+    rfl
+  have initialOne : seriesCoeff(lucasSeries, 1) = integerOfNat(1)
+    rw [lucasSeries.coeff, lucas.one]
+    rfl
+  have recurrence : ∀ n ∈ ℕ, seriesCoeff(lucasSeries, n + 2) =
+      integerRing[seriesCoeff(lucasSeries, n) + seriesCoeff(lucasSeries, n + 1)]
+    intros n hn
+    have natural := nat.omega.backward with hn
+    rw [lucasSeries.coeff, lucasSeries.coeff, lucasSeries.coeff,
+      lucas.succ_succ, integerOfNat.add]
+    simp [integerRing, Ring.mk.add, integerAddValue.notation]
+  have equation := secondOrder.equation at integerRing, lucasSeries,
+    integerOfNat(2), integerOfNat(1) with *
+  rwa lucasSeries.numerator at equation
+
+theorem fibonacciSeries.rational
+  shows fibonacciSeries = X * (1 - X - X ^ 2)⁻¹
+proof
+  have shape : 1 - X - X ^ 2 = secondOrderDenominator(integerRing) by simp [X, secondOrderDenominator, Ring.pow]
+  rw shape
+  unfold X
+  have unit := secondOrderDenominator.constant at integerRing with *
+  have invertible := seriesUnit.of_constant_one with *
+  have solution := recurrence.solution at integerRing,
+    secondOrderDenominator(integerRing), seriesX(integerRing) with *
+  have equation : fibonacciSeries * secondOrderDenominator(integerRing) =
+      seriesX(integerRing)
+    have commute : fibonacciSeries * secondOrderDenominator(integerRing) =
+        secondOrderDenominator(integerRing) * fibonacciSeries by ring
+    rw commute
+    simpa [X] using fibonacciSeries.denominator_mul
+  exact recurrence.unique with unit, equation, solution
+
+theorem lucasSeries.rational
+  shows lucasSeries = (2 - X) * (1 - X - X ^ 2)⁻¹
+proof
+  have shape : 1 - X - X ^ 2 = secondOrderDenominator(integerRing) by simp [X, secondOrderDenominator, Ring.pow]
+  rw [shape, ← lucasSeries.numerator]
+  have unit := secondOrderDenominator.constant at integerRing with *
+  have invertible := seriesUnit.of_constant_one with *
+  have solution := recurrence.solution at integerRing,
+    secondOrderDenominator(integerRing),
+    secondOrderNumerator(integerRing, integerOfNat(2), integerOfNat(1)) with *
+  have equation : lucasSeries * secondOrderDenominator(integerRing) =
+      secondOrderNumerator(integerRing, integerOfNat(2), integerOfNat(1))
+    have commute : lucasSeries * secondOrderDenominator(integerRing) =
+        secondOrderDenominator(integerRing) * lucasSeries by ring
+    rw [commute, lucasSeries.numerator]
+    exact lucasSeries.denominator_mul
+  exact recurrence.unique with unit, equation, solution
+
+theorem fibonacciSeries.partial_sums (n : Nat)
+  shows ringPartialSum(integerRing, fibonacciSeries, n) =
+    integerRing[integerOfNat(fibonacci(n + 2)) - integerOne]
+proof
+  have equation := fibonacciSeries.denominator_mul
+  unfold X at equation
+  have coefficient := secondOrder.partial_sum_coeff at integerRing,
+    fibonacciSeries, n with *
+  rw [ordinaryGeneratingFunction.partial_sums, fibonacciSeries.coeff] at coefficient
+  have result : ringPartialSum(integerRing, fibonacciSeries, n) =
+      integerRing[integerOfNat(fibonacci(n + 2)) - Ring.one(integerRing)]
+    linear_combination coefficient
+  simpa [integerRing, Ring.sub, Ring.mk.add, Ring.mk.neg, Ring.mk.one,
+    integerSubValue] using result
+  
+end Series

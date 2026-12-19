@@ -1,0 +1,182 @@
+-- Binet by formal partial fractions and coefficient comparison (ZF).
+-- Part of Cumulus, the Grace17 mathematics library.
+-- Copyright (c) 2026 Grant Passmore and the Cumulus contributors.
+-- Released under the Apache License 2.0. See LICENSE in the repository root.
+-- Authors: David Knothe
+
+module Grace.Cumulus.Combinatorics.GeneratingFunctions.Binet
+import BinetRoots
+import Fibonacci
+import Real.FormalPowerSeries
+
+-- These real scalars are fixed before entering the series ring.
+def binetGap : Real := binetAlpha - binetBeta
+def binetScale : Real := realInvValue(binetGap)
+
+theorem binetGap.nonzero
+  shows binetGap ≠ (0:R)
+proof
+  unfold binetGap
+  exact binetRoots.distinct
+
+theorem binetScale.mul_gap
+  shows binetScale * binetGap = (1:R)
+proof
+  have nonzero := binetGap.nonzero
+  unfold binetScale
+  exact realInvValue.mul_left with *
+
+section Series
+notation ring S := (Ring.carrier(powerSeriesRing(realRing)),
+  Ring.add(powerSeriesRing(realRing)), Ring.zero(powerSeriesRing(realRing)),
+  Ring.neg(powerSeriesRing(realRing)), Ring.mul(powerSeriesRing(realRing)),
+  Ring.one(powerSeriesRing(realRing)))
+
+def realX : powerSeriesRing(realRing) := seriesX(realRing)
+
+def realFibonacciSeries : powerSeriesRing(realRing) :=
+  seriesMap(integerRing, realRing, integerRealHom, fibonacciSeries)
+proof
+  have hom := integerRealHom.hom
+  have series := powerSeriesRing.mem_iff.forward at integerRing, fibonacciSeries with *
+  unfold realFibonacciSeries
+  exact powerSeriesRing.mem_iff.backward with (seriesMap.mem with *)
+
+theorem realFibonacciSeries.coeff (n : Nat)
+  shows seriesCoeff(realFibonacciSeries, n) = realNat(fibonacci(n))
+proof
+  have hom := integerRealHom.hom
+  have series := powerSeriesRing.mem_iff.forward at integerRing, fibonacciSeries with *
+  unfold realFibonacciSeries
+  rw [seriesMap.coeff, fibonacciSeries.coeff, integerRealHom.nat]
+  rfl
+
+theorem realFibonacciSeries.denominator_mul
+  shows (secondOrderDenominator(realRing) * realFibonacciSeries) = seriesX(realRing)
+proof
+  have initialZero : seriesCoeff(realFibonacciSeries, 0) = Ring.zero(realRing)
+    rw [realFibonacciSeries.coeff, fibonacci.zero, realNat.zero]
+    simp [realRing, Ring.mk.zero]
+  have initialOne : seriesCoeff(realFibonacciSeries, 1) = Ring.one(realRing)
+    rw [realFibonacciSeries.coeff, fibonacci.one, realNat.one]
+    simp [realRing, Ring.mk.one]
+  have recurrence : ∀ n ∈ ℕ, seriesCoeff(realFibonacciSeries, n + 2) =
+      realRing[seriesCoeff(realFibonacciSeries, n) + seriesCoeff(realFibonacciSeries, n + 1)]
+    intros n hn
+    have natural := nat.omega.backward with hn
+    rw [realFibonacciSeries.coeff, realFibonacciSeries.coeff,
+      realFibonacciSeries.coeff, fibonacci.succ_succ, realNat.add]
+    simp [realRing, Ring.mk.add, realAddValue]
+  have equation := secondOrder.equation at realRing, realFibonacciSeries,
+    Ring.zero(realRing), Ring.one(realRing) with *
+  have numerator : secondOrderNumerator(realRing,
+      Ring.zero(realRing), Ring.one(realRing)) = seriesX(realRing)
+    unfold secondOrderNumerator
+    have scalar : realRing[Ring.one(realRing) - Ring.zero(realRing)] =
+        Ring.one(realRing) by ring
+    rw [scalar, seriesConstant.ring_zero, seriesConstant.ring_one]
+    unfold seriesX
+    ring
+  rwa numerator at equation
+
+theorem realFibonacciSeries.rational
+  shows realFibonacciSeries = realX * (1 - realX - realX ^ 2)⁻¹
+proof
+  have shape : 1 - realX - realX ^ 2 = secondOrderDenominator(realRing)
+    simp [realX, secondOrderDenominator, Ring.pow]
+  rw shape
+  unfold realX
+  have unit := secondOrderDenominator.constant at realRing with *
+  have invertible := seriesUnit.of_constant_one with *
+  have solution := recurrence.solution at realRing,
+    secondOrderDenominator(realRing), seriesX(realRing) with *
+  have equation : (realFibonacciSeries * secondOrderDenominator(realRing)) = seriesX(realRing)
+    have commute : (realFibonacciSeries * secondOrderDenominator(realRing)) =
+        (secondOrderDenominator(realRing) * realFibonacciSeries) by ring
+    rw commute
+    exact realFibonacciSeries.denominator_mul
+  exact recurrence.unique with unit, equation, solution
+
+theorem binetSeries.factorization
+  shows (1 - seriesMonomial(realRing, binetAlpha, 1)) *
+    (1 - seriesMonomial(realRing, binetBeta, 1)) = secondOrderDenominator(realRing)
+proof
+  have sum : realRing[binetAlpha + binetBeta] = Ring.one(realRing)
+    simpa [realRing, Ring.mk.add, Ring.mk.one, realAddValue]
+      using binetRoots.sum
+  have product : realRing[binetAlpha * binetBeta] =
+      Ring.neg(realRing)(Ring.one(realRing))
+    simpa [realRing, Ring.mk.mul, Ring.mk.one, Ring.mk.neg,
+      realMulValue, realNegValue] using binetRoots.product
+  have factor := seriesLinear.factor with *
+  simpa [Ring.sub] using factor
+
+theorem binetSeries.partial_fractions
+  shows realFibonacciSeries = seriesConstant(realRing, binetScale) *
+    (seriesGeometric(realRing, binetAlpha) - seriesGeometric(realRing, binetBeta))
+proof
+  have scalar : realRing[binetScale * Ring.sub(realRing, binetAlpha, binetBeta)] =
+      Ring.one(realRing)
+    simpa [binetGap, realRing, Ring.sub, Ring.mk.add, Ring.mk.mul, Ring.mk.neg,
+      Ring.mk.one, realSubValue, realAddValue, realMulValue, realNegValue]
+      using binetScale.mul_gap
+  have product := seriesLinear.partial_fractions at realRing, binetAlpha,
+    binetBeta, binetScale with *
+  unfold Ring.sub at product
+  rw binetSeries.factorization at product
+  have equation : realFibonacciSeries * secondOrderDenominator(realRing) =
+      seriesX(realRing)
+    have commute : realFibonacciSeries * secondOrderDenominator(realRing) =
+        secondOrderDenominator(realRing) * realFibonacciSeries by ring
+    rw commute
+    exact realFibonacciSeries.denominator_mul
+  have unit := secondOrderDenominator.constant at realRing with *
+  have invertible := seriesUnit.of_constant_one with *
+  apply recurrence.unique
+    with *{5}, unit, equation
+  simpa [Ring.sub] using product
+
+theorem binetSeries.rational_partial_fractions
+  shows realX * (1 - realX - realX ^ 2)⁻¹ = seriesConstant(realRing, binetScale) *
+    (seriesGeometric(realRing, binetAlpha) - seriesGeometric(realRing, binetBeta))
+proof
+  rw ← realFibonacciSeries.rational
+  exact binetSeries.partial_fractions
+
+-- The coefficient comparison is performed in the formal series ring.
+theorem binetSeries.coeff (n : Nat)
+  shows realNat(fibonacci(n)) =
+    realRing[binetScale * (realPow(binetAlpha, n) - realPow(binetBeta, n))]
+proof
+  have identity := binetSeries.partial_fractions
+  have coefficients : seriesCoeff(realFibonacciSeries, n) =
+      seriesCoeff(seriesConstant(realRing, binetScale) *
+        (seriesGeometric(realRing, binetAlpha) - seriesGeometric(realRing, binetBeta)), n)
+    by rw identity
+  rw [realFibonacciSeries.coeff, powerSeriesRing.coeff_scale,
+    powerSeriesRing.coeff_add, powerSeriesRing.coeff_neg,
+    seriesGeometric.coeff, seriesGeometric.coeff,
+    realRing.pow, realRing.pow] at coefficients
+  simpa [realRing, Ring.sub, Ring.mk.add, Ring.mk.mul, Ring.mk.neg,
+    realSubValue, realAddValue, realMulValue, realNegValue] using coefficients
+
+end Series
+
+-- The final scalar calculation uses ordinary real arithmetic.
+theorem fibonacci.binet (n : Nat)
+  shows realNat(fibonacci(n)) =
+    (realPow(binetAlpha, n) - realPow(binetBeta, n)) / sqrt((5:R))
+proof
+  have nonnegative : NonnegativeReal((5:R))
+    apply NonnegativeReal.of_le
+    linarith
+  have coefficients := binetSeries.coeff with *
+  have scalar : realNat(fibonacci(n)) = binetScale *
+      (realPow(binetAlpha, n) - realPow(binetBeta, n))
+    simpa [realRing, Ring.sub, Ring.mk.add, Ring.mk.mul, Ring.mk.neg,
+      realSubValue, realAddValue, realMulValue, realNegValue] using coefficients
+  unfold binetScale at scalar
+  unfold binetGap at scalar
+  rw [binetRoots.difference, binetSqrt.sqrt] at scalar
+  rw realDiv.eq_mul_inv
+  linear_combination scalar

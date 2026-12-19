@@ -1,0 +1,119 @@
+-- Geometric series and inverses of linear denominators (ZF).
+-- Part of Cumulus, the Grace17 mathematics library.
+-- Copyright (c) 2026 Grant Passmore and the Cumulus contributors.
+-- Released under the Apache License 2.0. See LICENSE in the repository root.
+-- Authors: David Knothe
+
+module Grace.Cumulus.Algebra.PowerSeries.Geometric
+import Inverse
+import Constants
+import Ring.GeometricSum
+
+section Rings
+variable (R : Set)
+hypothesis comm : CommRing(R)
+
+defgraph seriesGeometric (c : Set) (n ∈ ℕ) : R.carrier := Ring.pow(R, c, n)
+requires value : c ∈ R
+proof
+  have natural := nat.omega.backward with member
+  typecheck
+
+instance seriesGeometric.ring_mem (c : R)
+  shows seriesGeometric(R, c) ∈ powerSeriesRing(R)
+proof
+  have sequence := seriesGeometric.function at R, c with *
+  exact powerSeriesRing.mem_iff.backward with
+    (powerSeries.mem_iff.backward with sequence)
+
+theorem seriesGeometric.coeff (c : R, n : Nat)
+  shows seriesCoeff(seriesGeometric(R, c), n) = c ^ n
+proof
+  have index := nat.omega.forward at n with *
+  unfold seriesCoeff
+  exact seriesGeometric.value with *
+
+theorem seriesGeometric.mul (c : R)
+  shows (Ring.one(powerSeriesRing(R)) - seriesMonomial(R, c, 1)) *
+    seriesGeometric(R, c) = Ring.one(powerSeriesRing(R))
+proof
+  apply powerSeriesRing.ext
+  intros n hn
+  have natural := nat.omega.backward with hn
+  have shape := natural.zero_or_successor with natural
+  rw powerSeriesRing.coeff_one
+  cases shape with zero | successor
+  . rw zero
+    have below : (0:N) < 1 by arith
+    rw [(seriesMonomial.denominator_coeff_below at R, seriesGeometric(R, c), c, 1, 0 with *),
+      seriesGeometric.coeff, Ring.pow_zero, (seriesOne.coeff_zero at R with *)]
+    rfl
+  . obtain ⟨k, kNat, equation⟩ := successor
+    have above : (1:N) ≤ succ(k) by arith
+    have difference : sub(succ(k), 1) = k
+      have sum : (1:N) + k = succ(k) by arith
+      exact sub.of_add_eq_left with sum
+    have degree : succ(k) = k + (1:N) by arith
+    rw [equation,
+      (seriesMonomial.denominator_coeff_ge at R, seriesGeometric(R, c), c, 1, succ(k) with *),
+      difference, (seriesGeometric.coeff at R, c, succ(k) with *),
+      (seriesGeometric.coeff at R, c, k with *),
+      (seriesOne.coeff_succ at R, k with *), degree, Ring.pow_succ_left]
+    ring
+
+theorem seriesGeometric.inverse (c : R)
+  shows (Ring.one(powerSeriesRing(R)) - seriesMonomial(R, c, 1))⁻¹ =
+      seriesGeometric(R, c)
+proof
+  have positive : (0:N) < 1 by arith
+  have constant := seriesMonomial.denominator_constant with *
+  have unit := seriesUnit.of_constant_one with *
+  have product : seriesGeometric(R, c) *
+      (Ring.one(powerSeriesRing(R)) - seriesMonomial(R, c, 1)) =
+      Ring.one(powerSeriesRing(R))
+    have commute : seriesGeometric(R, c) *
+        (Ring.one(powerSeriesRing(R)) - seriesMonomial(R, c, 1)) =
+        (Ring.one(powerSeriesRing(R)) - seriesMonomial(R, c, 1)) *
+          seriesGeometric(R, c) by ring
+    rw commute
+    exact seriesGeometric.mul with *
+  exact unitInverse.eq_of_mul with unit, product
+
+theorem seriesGeometric.inverse_coeff (c : R, n : Nat)
+  shows seriesCoeff((Ring.one(powerSeriesRing(R)) - seriesMonomial(R, c, 1))⁻¹, n) = c ^ n
+proof
+  rw seriesGeometric.inverse
+  exact seriesGeometric.coeff with *
+
+theorem seriesGeometric.one_coeff (n : Nat)
+  shows seriesCoeff(seriesGeometric(R, R.one), n) = R.one
+proof
+  rw [seriesGeometric.coeff, Ring.one_pow]
+  rfl
+
+theorem seriesGeometric.x_inverse
+  shows (Ring.one(powerSeriesRing(R)) - seriesX(R))⁻¹ =
+    seriesGeometric(R, R.one)
+proof
+  unfold seriesX
+  exact seriesGeometric.inverse with *
+
+theorem seriesMonomial.linear (c : R)
+  shows C(c) * seriesX(R) = seriesMonomial(R, c, 1)
+proof
+  rw powerSeriesRing.mul_apply
+  unfold seriesConstant
+  unfold seriesX
+  rw seriesMonomial.mul
+  have coefficient : c * R.one = c by ring
+  have degree : (0:N) + 1 = 1 by arith
+  rw [coefficient, degree]
+  rfl
+
+theorem seriesGeometric.linear_inverse (c : R)
+  shows (Ring.one(powerSeriesRing(R)) - C(c) * seriesX(R))⁻¹ = seriesGeometric(R, c)
+proof
+  rw seriesMonomial.linear
+  exact seriesGeometric.inverse with *
+
+end Rings

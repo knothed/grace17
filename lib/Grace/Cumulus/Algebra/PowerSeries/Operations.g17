@@ -1,0 +1,304 @@
+-- Pointwise addition and finite Cauchy multiplication of formal series (ZF).
+-- Part of Cumulus, the Grace17 mathematics library.
+-- Copyright (c) 2026 Grant Passmore and the Cumulus contributors.
+-- Released under the Apache License 2.0. See LICENSE in the repository root.
+-- Authors: David Knothe
+
+module Grace.Cumulus.Algebra.PowerSeries.Operations
+import Defs
+import Ring.CauchyIndices
+import Ring.FiniteLinearity
+
+def seriesAdd (R a b : Set) : Set :=
+  coefficientAdd(ℕ, Ring.carrier(R), Ring.add(R), Ring.zero(R),
+    Ring.neg(R), Ring.mul(R), Ring.one(R), a, b)
+def seriesNeg (R a : Set) : Set :=
+  coefficientNeg(ℕ, Ring.carrier(R), Ring.add(R), Ring.zero(R),
+    Ring.neg(R), Ring.mul(R), Ring.one(R), a)
+
+section Rings
+variable (R : Set)
+hypothesis comm : CommRing(R)
+
+defgraph seriesDiagonal (a b : Set, n : Nat) (i ∈ succ(n)) : R.carrier :=
+  a(i) * b(sub(n, i))
+requires memberA : a ∈ powerSeries(R)
+requires memberB : b ∈ powerSeries(R)
+proof
+  have sequenceA := powerSeries.mem_iff.forward with memberA
+  have sequenceB := powerSeries.mem_iff.forward with memberB
+  have iNat := natural.member at succ(n) with member
+  have iIn := nat.omega.forward at i with *
+  have difference := sub.closed at n, i
+  have differenceIn := nat.omega.forward at sub(n, i) with *
+  have left := FunctionBetween.apply_closed with sequenceA, iIn
+  have right := FunctionBetween.apply_closed with sequenceB, differenceIn
+  typecheck
+
+-- Degree n uses succ(n) terms, including both endpoints.
+defgraph seriesMul (a b : Set) (n ∈ ℕ) : R.carrier :=
+  finiteRingSum(succ(n), R.carrier, R.add, R.zero, R.neg, R.mul, R.one,
+    seriesDiagonal(R, a, b, n))
+requires memberA : a ∈ powerSeries(R)
+requires memberB : b ∈ powerSeries(R)
+proof
+  have natural := nat.omega.backward with member
+  have parts := CommRing.parts with comm
+  have finite := Finite.natural at succ(n)
+  have weights := seriesDiagonal.function at R, a, b, n with *
+  exact finiteRingSum.closed with *
+
+theorem seriesAdd.mem (a b : Set)
+  requires memberA : a ∈ powerSeries(R)
+  requires memberB : b ∈ powerSeries(R)
+  shows seriesAdd(R, a, b) ∈ powerSeries(R)
+proof
+  have parts := CommRing.parts with comm
+  have left := powerSeries.mem_iff.forward with memberA
+  have right := powerSeries.mem_iff.forward with memberB
+  have sequence := coefficientAdd.function at ℕ, R.carrier, R.add, R.zero,
+    R.neg, R.mul, R.one, a, b with *
+  unfold seriesAdd
+  exact powerSeries.mem_iff.backward with sequence
+
+theorem seriesNeg.mem (a : Set)
+  requires memberA : a ∈ powerSeries(R)
+  shows seriesNeg(R, a) ∈ powerSeries(R)
+proof
+  have parts := CommRing.parts with comm
+  have sequenceA := powerSeries.mem_iff.forward with memberA
+  have sequence := coefficientNeg.function at ℕ, R.carrier, R.add, R.zero,
+    R.neg, R.mul, R.one, a with *
+  unfold seriesNeg
+  exact powerSeries.mem_iff.backward with sequence
+
+theorem seriesMul.mem (a b : Set)
+  requires memberA : a ∈ powerSeries(R)
+  requires memberB : b ∈ powerSeries(R)
+  shows seriesMul(R, a, b) ∈ powerSeries(R)
+proof
+  exact powerSeries.mem_iff.backward with
+    (seriesMul.function at R, a, b with *)
+
+theorem seriesAdd.coeff (a b : Set, n : Nat)
+  requires memberA : a ∈ powerSeries(R)
+  requires memberB : b ∈ powerSeries(R)
+  shows seriesCoeff(seriesAdd(R, a, b), n) =
+    seriesCoeff(a, n) + seriesCoeff(b, n)
+proof
+  have parts := CommRing.parts with comm
+  have left := powerSeries.mem_iff.forward with memberA
+  have right := powerSeries.mem_iff.forward with memberB
+  have index := nat.omega.forward at n with *
+  unfold seriesCoeff
+  unfold seriesAdd
+  exact coefficientAdd.value with *
+
+theorem seriesNeg.coeff (a : Set, n : Nat)
+  requires memberA : a ∈ powerSeries(R)
+  shows seriesCoeff(seriesNeg(R, a), n) = -seriesCoeff(a, n)
+proof
+  have parts := CommRing.parts with comm
+  have sequence := powerSeries.mem_iff.forward with memberA
+  have index := nat.omega.forward at n with *
+  unfold seriesCoeff
+  unfold seriesNeg
+  exact coefficientNeg.value with *
+
+theorem seriesMul.coeff (a b : Set, n : Nat)
+  requires memberA : a ∈ powerSeries(R)
+  requires memberB : b ∈ powerSeries(R)
+  shows seriesCoeff(seriesMul(R, a, b), n) =
+    finiteRingSum(succ(n), R.carrier, R.add, R.zero, R.neg, R.mul, R.one,
+      seriesDiagonal(R, a, b, n))
+proof
+  have index := nat.omega.forward at n with *
+  unfold seriesCoeff
+  exact seriesMul.value with *
+
+theorem seriesAdd.commutative (a b : Set)
+  requires memberA : a ∈ powerSeries(R)
+  requires memberB : b ∈ powerSeries(R)
+  shows seriesAdd(R, a, b) = seriesAdd(R, b, a)
+proof
+  have parts := CommRing.parts with comm
+  have left := powerSeries.mem_iff.forward with memberA
+  have right := powerSeries.mem_iff.forward with memberB
+  unfold seriesAdd
+  exact coefficientAdd.commutative with *
+
+theorem seriesAdd.associative (a b c : Set)
+  requires memberA : a ∈ powerSeries(R)
+  requires memberB : b ∈ powerSeries(R)
+  requires memberC : c ∈ powerSeries(R)
+  shows seriesAdd(R, seriesAdd(R, a, b), c) =
+    seriesAdd(R, a, seriesAdd(R, b, c))
+proof
+  have parts := CommRing.parts with comm
+  have left := powerSeries.mem_iff.forward with memberA
+  have middle := powerSeries.mem_iff.forward with memberB
+  have right := powerSeries.mem_iff.forward with memberC
+  unfold seriesAdd
+  exact coefficientAdd.associative with *
+
+theorem seriesAdd.zero (a : Set)
+  requires memberA : a ∈ powerSeries(R)
+  shows seriesAdd(R, a, seriesZero(R)) = a
+proof
+  have parts := CommRing.parts with comm
+  have sequence := powerSeries.mem_iff.forward with memberA
+  unfold seriesAdd
+  unfold seriesZero
+  exact coefficientAdd.zero with *
+
+theorem seriesAdd.inverse (a : Set)
+  requires memberA : a ∈ powerSeries(R)
+  shows seriesAdd(R, a, seriesNeg(R, a)) = seriesZero(R)
+proof
+  have parts := CommRing.parts with comm
+  have sequence := powerSeries.mem_iff.forward with memberA
+  unfold seriesAdd
+  unfold seriesNeg
+  unfold seriesZero
+  exact coefficientAdd.inverse with *
+
+theorem seriesMul.commutative (a b : Set)
+  requires memberA : a ∈ powerSeries(R)
+  requires memberB : b ∈ powerSeries(R)
+  shows seriesMul(R, a, b) = seriesMul(R, b, a)
+proof
+  have parts := CommRing.parts with comm
+  have left := seriesMul.mem at R, a, b with *
+  have right := seriesMul.mem at R, b, a with *
+  apply powerSeries.ext with left, right
+  intros n hn
+  have nNat := nat.omega.backward with hn
+  have weightsW := seriesDiagonal.function at R, a, b, n with *
+  have weightsV := seriesDiagonal.function at R, b, a, n with *
+  have entries : ∀ i ∈ succ(n),
+      seriesDiagonal(R, a, b, n)(i) =
+      seriesDiagonal(R, b, a, n)(sub(n, i))
+    intros i hi
+    have iNat := natural.member at succ(n) with hi
+    have bound := LessEqual.of_membership_successor with hi
+    have difference := sub.closed at n, i
+    have diffBound := sub.le_self at n, i
+    have diffIn := membership.successor_of_LessEqual with diffBound
+    have cancel := sub.add_cancel_left with bound
+    have back := sub.of_add_eq with cancel
+    have first := seriesDiagonal.value at R, a, b, n, i with *
+    have second := seriesDiagonal.value at R, b, a, n, sub(n, i) with *
+    have aIn := seriesCoeff.mem at R, a, i with *
+    have bIn := seriesCoeff.mem at R, b, sub(n, i) with *
+    rw [first, second, back]
+    ring
+  rw [(seriesMul.coeff at R, a, b, n with *),
+    (seriesMul.coeff at R, b, a, n with *)]
+  exact finiteRingSum.cauchy_reverse with *
+
+theorem seriesMul.add_right (a b c : Set)
+  requires memberA : a ∈ powerSeries(R)
+  requires memberB : b ∈ powerSeries(R)
+  requires memberC : c ∈ powerSeries(R)
+  shows seriesMul(R, a, seriesAdd(R, b, c)) =
+    seriesAdd(R, seriesMul(R, a, b), seriesMul(R, a, c))
+proof
+  have parts := CommRing.parts with comm
+  have sum := seriesAdd.mem at R, b, c with *
+  have ab := seriesMul.mem at R, a, b with *
+  have ac := seriesMul.mem at R, a, c with *
+  have left := seriesMul.mem at R, a, seriesAdd(R, b, c) with *
+  have right := seriesAdd.mem at R, seriesMul(R, a, b), seriesMul(R, a, c) with *
+  have oneIn := Ring.one_mem at R with *
+  apply powerSeries.ext with left, right
+  intros n hn
+  have nNat := nat.omega.backward with hn
+  have finite := Finite.natural at succ(n)
+  have weightsW := seriesDiagonal.function at R, a, b, n with *
+  have weightsV := seriesDiagonal.function at R, a, c, n with *
+  have weightsH := seriesDiagonal.function at R, a, seriesAdd(R, b, c), n with *
+  have entries : ∀ i ∈ succ(n),
+      seriesDiagonal(R, a, seriesAdd(R, b, c), n)(i) =
+      R[1] * seriesDiagonal(R, a, b, n)(i) +
+      R[1] * seriesDiagonal(R, a, c, n)(i)
+    intros i hi
+    have iNat := natural.member at succ(n) with hi
+    have dNat := sub.closed at n, i
+    have aIn := seriesCoeff.mem at R, a, i with *
+    have bIn := seriesCoeff.mem at R, b, sub(n, i) with *
+    have cIn := seriesCoeff.mem at R, c, sub(n, i) with *
+    have sumCoeff := seriesAdd.coeff at R, b, c, sub(n, i) with *
+    unfold seriesCoeff at aIn
+    unfold seriesCoeff at bIn
+    unfold seriesCoeff at cIn
+    unfold seriesCoeff at sumCoeff
+    rw [(seriesDiagonal.value at R, a, seriesAdd(R, b, c), n, i with *),
+      (seriesDiagonal.value at R, a, b, n, i with *),
+      (seriesDiagonal.value at R, a, c, n, i with *), sumCoeff]
+    ring
+  have linear := finiteRingSum.linear at succ(n), R.carrier, R.add, R.zero,
+    R.neg, R.mul, R.one, seriesDiagonal(R, a, b, n),
+    seriesDiagonal(R, a, c, n), seriesDiagonal(R, a, seriesAdd(R, b, c), n),
+    R.one, R.one with *
+  have first := seriesMul.coeff at R, a, b, n with *
+  have second := seriesMul.coeff at R, a, c, n with *
+  have firstIn := seriesCoeff.mem at R, seriesMul(R, a, b), n with *
+  have secondIn := seriesCoeff.mem at R, seriesMul(R, a, c), n with *
+  rw [(seriesMul.coeff at R, a, seriesAdd(R, b, c), n with *),
+    (seriesAdd.coeff at R, seriesMul(R, a, b), seriesMul(R, a, c), n with *),
+    linear, ← first, ← second]
+  ring
+
+theorem seriesMul.one_right (a : Set)
+  requires memberA : a ∈ powerSeries(R)
+  shows seriesMul(R, a, seriesOne(R)) = a
+proof
+  have parts := CommRing.parts with comm
+  have oneSeries := seriesOne.mem with *
+  have product := seriesMul.mem at R, a, seriesOne(R) with *
+  have zeroIn := Ring.zero_mem at R with *
+  apply powerSeries.ext with product, memberA
+  intros n hn
+  have nNat := nat.omega.backward with hn
+  have finite := Finite.natural at succ(n)
+  have top := membership.self_successor with *
+  have aIn := seriesCoeff.mem at R, a, n with *
+  unfold seriesCoeff at aIn
+  have diagonal := seriesDiagonal.function at R, a, seriesOne(R), n with *
+  have single := coefficientSingle.function at succ(n), R.carrier, R.zero,
+    a(n), n with *
+  have entries : ∀ i ∈ succ(n),
+      seriesDiagonal(R, a, seriesOne(R), n)(i) =
+      coefficientSingle(succ(n), R.carrier, R.zero, a(n), n)(i)
+    intros i hi
+    have iNat := natural.member at succ(n) with hi
+    have bound := LessEqual.of_membership_successor with hi
+    have dNat := sub.closed at n, i
+    have ai := seriesCoeff.mem at R, a, i with *
+    unfold seriesCoeff at ai
+    have value := seriesDiagonal.value at R, a, seriesOne(R), n, i with *
+    by_cases same : i = n
+    . have coeff := seriesOne.coeff_zero with *
+      unfold seriesCoeff at coeff
+      have selected := coefficientSingle.same at succ(n), R.carrier, R.zero,
+        a(n), n with *
+      rw [value, same, sub.self, coeff, selected]
+      ring
+    . have positive : 0 < sub(n, i)
+        have below : i < n by arith
+        exact sub.positive_of_Less with below
+      have nonzero : sub(n, i) ≠ 0 by arith
+      have coeff := seriesMonomial.coeff_other at R, R.one, 0, sub(n, i) with *
+      have zeroCoeff : seriesOne(R)(sub(n, i)) = R.zero by simpa [seriesOne, seriesConstant, seriesCoeff] using coeff
+      have selected := coefficientSingle.other at succ(n), R.carrier, R.zero,
+        a(n), n, i with *
+      rw [value, zeroCoeff, selected]
+      ring
+  have equal := FunctionBetween.ext with diagonal, single, entries
+  have selected := finiteRingSum.single at succ(n), R.carrier, R.add,
+    R.zero, R.neg, R.mul, R.one, a(n), n with *
+  rw [(seriesMul.coeff at R, a, seriesOne(R), n with *), equal, selected]
+  unfold seriesCoeff
+  rfl
+
+end Rings

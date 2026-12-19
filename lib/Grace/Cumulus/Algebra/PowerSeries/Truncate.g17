@@ -1,0 +1,154 @@
+-- Finite prefixes and locality of Cauchy multiplication (ZF).
+-- Part of Cumulus, the Grace17 mathematics library.
+-- Copyright (c) 2026 Grant Passmore and the Cumulus contributors.
+-- Released under the Apache License 2.0. See LICENSE in the repository root.
+-- Authors: David Knothe
+
+module Grace.Cumulus.Algebra.PowerSeries.Truncate
+import Inverse
+
+section Rings
+variable (R : Set)
+hypothesis comm : CommRing(R)
+
+defunique truncateCoefficient (a : powerSeriesRing(R), r n : Nat)
+    (value ∈ R.carrier) :=
+  (n < r → value = seriesCoeff(a, n)) ∧ (r ≤ n → value = R.zero)
+proof
+  by_cases below : n < r
+  . witness seriesCoeff(a, n)
+    refine ⟨_, _, _⟩
+    . typecheck
+    . intro bound
+      rfl
+    . intro above
+      exfalso
+      arith
+  . witness R.zero
+    refine ⟨_, _, _⟩
+    . typecheck
+    . intro bound
+      exfalso
+      arith
+    . intro above
+      rfl
+uniqueness
+  intros u hu first v hv second
+  by_cases below : n < r
+  . have firstValue := first.left with below
+    have secondValue := second.left with below
+    cc
+  . have above : r ≤ n by arith
+    have firstValue := first.right with above
+    have secondValue := second.right with above
+    cc
+
+defgraph seriesTruncate (a : Set, r : Nat) (n ∈ ℕ) : R.carrier :=
+  truncateCoefficient(R, a, r, n)
+requires series : a ∈ powerSeries(R)
+proof
+  have natural := nat.omega.backward with member
+  have ringMember := powerSeriesRing.mem_iff.backward with series
+  have selected := truncateCoefficient.selected at R, a, r, n with *
+  exact selected.left
+
+instance seriesTruncate.ring_mem (a : powerSeriesRing(R), r : Nat)
+  shows seriesTruncate(R, a, r) ∈ powerSeriesRing(R)
+proof
+  have series := powerSeriesRing.mem_iff.forward with *
+  have sequence := seriesTruncate.function at R, a, r with *
+  exact powerSeriesRing.mem_iff.backward with
+    (powerSeries.mem_iff.backward with sequence)
+
+theorem seriesTruncate.coeff_below (a : powerSeriesRing(R), r n : Nat)
+  requires below : n < r
+  shows seriesCoeff(seriesTruncate(R, a, r), n) = seriesCoeff(a, n)
+proof
+  have series := powerSeriesRing.mem_iff.forward with *
+  have index := nat.omega.forward at n with *
+  have selected := truncateCoefficient.selected at R, a, r, n with *
+  unfold seriesCoeff
+  rw seriesTruncate.value
+  have equal := selected.right.left with below
+  simpa [seriesCoeff] using equal
+
+theorem seriesTruncate.coeff_ge (a : powerSeriesRing(R), r n : Nat)
+  requires above : r ≤ n
+  shows seriesCoeff(seriesTruncate(R, a, r), n) = R.zero
+proof
+  have series := powerSeriesRing.mem_iff.forward with *
+  have index := nat.omega.forward at n with *
+  have selected := truncateCoefficient.selected at R, a, r, n with *
+  unfold seriesCoeff
+  rw seriesTruncate.value
+  exact selected.right.right with above
+
+theorem seriesMul.coeff_congr (q a b : powerSeriesRing(R), n : Nat)
+  requires agree : ∀ i ∈ succ(n), seriesCoeff(a, i) = seriesCoeff(b, i)
+  shows seriesCoeff(a * q, n) = seriesCoeff(b * q, n)
+proof
+  have first := powerSeriesRing.mem_iff.forward at R, a with *
+  have second := powerSeriesRing.mem_iff.forward at R, b with *
+  have factor := powerSeriesRing.mem_iff.forward at R, q with *
+  have left := seriesDiagonal.function at R, a, q, n with *
+  have right := seriesDiagonal.function at R, b, q, n with *
+  have parts := CommRing.parts with comm
+  have entries : ∀ i ∈ succ(n),
+      seriesDiagonal(R, a, q, n)(i) = seriesDiagonal(R, b, q, n)(i)
+    intros i hi
+    have natural := natural.member at succ(n) with hi
+    have equal := agree with i, hi
+    unfold seriesCoeff at equal
+    rw [(seriesDiagonal.value at R, a, q, n, i with *),
+      (seriesDiagonal.value at R, b, q, n, i with *), equal]
+    rfl
+  rw [powerSeriesRing.coeff_mul, powerSeriesRing.coeff_mul]
+  exact finiteRingSum.congr with *
+
+theorem seriesTruncate.mul_coeff (q a : powerSeriesRing(R), r n : Nat)
+  requires below : n < r
+  shows seriesCoeff(seriesTruncate(R, a, r) * q, n) =
+    seriesCoeff(a * q, n)
+proof
+  apply seriesMul.coeff_congr
+  intros i hi
+  have natural := natural.member at succ(n) with hi
+  have bound := LessEqual.of_membership_successor with hi
+  have smaller : i < r by arith
+  exact seriesTruncate.coeff_below with *
+
+theorem seriesMul.prefix_cancel (q a b : powerSeriesRing(R), r : Nat)
+  requires unit : seriesCoeff(q, 0) = R.one
+  requires products : ∀ n ∈ r,
+    seriesCoeff(a * q, n) = seriesCoeff(b * q, n)
+  shows ∀ n ∈ r, seriesCoeff(a, n) = seriesCoeff(b, n)
+proof
+  have inverse : R.one * seriesCoeff(q, 0) = R.one
+    rw unit
+    ring
+  have cancel := seriesInverse.mul with *
+  intros n hn
+  have natural := natural.member at r with hn
+  have smaller : ∀ i ∈ succ(n),
+      seriesCoeff(a * q, i) = seriesCoeff(b * q, i)
+    intros i hi
+    have iNat := natural.member at succ(n) with hi
+    have bound := LessEqual.of_membership_successor with hi
+    have below := Less.of_membership with hn
+    have lt : i < r by arith
+    exact products with i, (membership.of_Less with lt)
+  have equal := seriesMul.coeff_congr at R, seriesInverse(R, q, R.one),
+    a * q, b * q, n with *
+  have first : (a * q) * seriesInverse(R, q, R.one) = a
+    have rearrange : (a * q) * seriesInverse(R, q, R.one) =
+        a * (seriesInverse(R, q, R.one) * q) by ring
+    rw [rearrange, cancel]
+    ring
+  have second : (b * q) * seriesInverse(R, q, R.one) = b
+    have rearrange : (b * q) * seriesInverse(R, q, R.one) =
+        b * (seriesInverse(R, q, R.one) * q) by ring
+    rw [rearrange, cancel]
+    ring
+  rwa [first, second] at equal
+
+end Rings

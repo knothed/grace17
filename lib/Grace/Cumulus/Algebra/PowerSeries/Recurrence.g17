@@ -1,0 +1,298 @@
+-- Finite order recurrences and their initial numerators (ZF).
+-- Part of Cumulus, the Grace17 mathematics library.
+-- Copyright (c) 2026 Grant Passmore and the Cumulus contributors.
+-- Released under the Apache License 2.0. See LICENSE in the repository root.
+-- Authors: David Knothe
+
+module Grace.Cumulus.Algebra.PowerSeries.Recurrence
+import Truncate
+
+section Rings
+variable (R : Set)
+hypothesis comm : CommRing(R)
+
+section NumeratorNotation
+notation ring S := (Ring.carrier(powerSeriesRing(R)),
+  Ring.add(powerSeriesRing(R)), Ring.zero(powerSeriesRing(R)),
+  Ring.neg(powerSeriesRing(R)), Ring.mul(powerSeriesRing(R)),
+  Ring.one(powerSeriesRing(R)))
+
+-- c_i is the coefficient of lag i+1; only its first r entries are used.
+def recurrenceDenominator (c : powerSeriesRing(R), r : Nat) :
+    powerSeriesRing(R) := 1 - seriesX(R) * seriesTruncate(R, c, r)
+
+def recurrenceNumerator (q b : powerSeriesRing(R), r : Nat) :
+    powerSeriesRing(R) :=
+  seriesTruncate(R, (seriesTruncate(R, b, r) * q), r)
+
+end NumeratorNotation
+
+theorem recurrenceDenominator.expand (c : powerSeriesRing(R), r : Nat)
+  shows recurrenceDenominator(R, c, r) = Ring.one(powerSeriesRing(R)) -
+    seriesX(R) * seriesTruncate(R, c, r)
+proof
+  simp [recurrenceDenominator, Ring.sub]
+
+-- This finite sum involves only a_0,...,a_(n-1).
+def recurrenceHistory (q a : powerSeriesRing(R), n : Nat) : R :=
+  finiteRingSum(n, R.carrier, R.add, R.zero, R.neg, R.mul, R.one,
+    inverseRow(R, q, n, restrict(a, n)))
+
+predicate LinearRecurrence (q a : Set, r : Nat) :=
+  ∀ n ∈ ℕ, r ≤ n → seriesCoeff(a, n) =
+    Ring.neg(R)(recurrenceHistory(R, q, a, n))
+
+theorem recurrenceDenominator.constant (c : powerSeriesRing(R), r : Nat)
+  shows seriesCoeff(recurrenceDenominator(R, c, r), 0) = R.one
+proof
+  have below : (0:N) < 1 by arith
+  have product := seriesX.mul_pow_coeff_below at R,
+    seriesTruncate(R, c, r), 1, 0 with *
+  have power : seriesX(R) ^ 1 = seriesX(R) by rw Ring.pow_one
+  rw power at product
+  rw recurrenceDenominator.expand
+  rw [powerSeriesRing.coeff_sub, powerSeriesRing.coeff_one,
+    (seriesOne.coeff_zero at R with *), product]
+  ring
+
+theorem recurrenceDenominator.coeff_succ
+    (c : powerSeriesRing(R), r n : Nat)
+  shows seriesCoeff(recurrenceDenominator(R, c, r), succ(n)) =
+    -seriesCoeff(seriesTruncate(R, c, r), n)
+proof
+  have above : (1:N) ≤ succ(n) by arith
+  have difference : sub(succ(n), 1) = n
+    have sum : (1:N) + n = succ(n) by arith
+    exact sub.of_add_eq_left with sum
+  have power : seriesX(R) ^ 1 = seriesX(R) by rw Ring.pow_one
+  have shift := seriesX.mul_pow_coeff_ge at R,
+    seriesTruncate(R, c, r), 1, succ(n) with *
+  rw [power, difference] at shift
+  rw recurrenceDenominator.expand
+  rw [powerSeriesRing.coeff_sub, powerSeriesRing.coeff_one,
+    (seriesOne.coeff_succ at R, n with *), shift]
+  ring
+
+theorem recurrenceDenominator.coeff_lag
+    (c : powerSeriesRing(R), r n : Nat)
+  requires below : n < r
+  shows seriesCoeff(recurrenceDenominator(R, c, r), succ(n)) =
+    -seriesCoeff(c, n)
+proof
+  rw [recurrenceDenominator.coeff_succ, seriesTruncate.coeff_below with *]
+  rfl
+
+theorem recurrenceDenominator.coeff_above
+    (c : powerSeriesRing(R), r n : Nat)
+  requires above : r ≤ n
+  shows seriesCoeff(recurrenceDenominator(R, c, r), succ(n)) = R.zero
+proof
+  rw [recurrenceDenominator.coeff_succ, seriesTruncate.coeff_ge with *]
+  ring
+
+-- The coefficient of degree n<r is b_n + sum_(i<n) q_(n-i)b_i.
+theorem recurrenceNumerator.coeff_below
+    (q b : powerSeriesRing(R), r n : Nat)
+  requires unit : seriesCoeff(q, 0) = R.one
+  requires below : n < r
+  shows seriesCoeff(recurrenceNumerator(R, q, b, r), n) =
+    recurrenceHistory(R, q, b, n) + seriesCoeff(b, n)
+proof
+  unfold recurrenceNumerator
+  rw [seriesTruncate.coeff_below with *, seriesTruncate.mul_coeff with *,
+    seriesMul.coeff_split_last, unit]
+  unfold recurrenceHistory
+  ring
+
+theorem recurrenceNumerator.coeff_ge
+    (q b : powerSeriesRing(R), r n : Nat)
+  requires above : r ≤ n
+  shows seriesCoeff(recurrenceNumerator(R, q, b, r), n) = R.zero
+proof
+  unfold recurrenceNumerator
+  exact seriesTruncate.coeff_ge with *
+
+theorem LinearRecurrence.iff_equation
+    (q a b : powerSeriesRing(R), r : Nat)
+  requires unit : seriesCoeff(q, 0) = R.one
+  shows ((∀ n ∈ r, seriesCoeff(a, n) = seriesCoeff(b, n)) ∧
+      LinearRecurrence(R, q, a, r)) ↔
+    a * q = recurrenceNumerator(R, q, b, r)
+proof
+  constructor
+  . intro data
+    obtain ⟨initial, recurrence⟩ := data
+    apply powerSeriesRing.ext
+    intros n hn
+    have natural := nat.omega.backward with hn
+    by_cases below : n < r
+    . have agree : ∀ i ∈ succ(n), seriesCoeff(a, i) =
+          seriesCoeff(seriesTruncate(R, b, r), i)
+        intros i hi
+        have iNat := natural.member at succ(n) with hi
+        have bound := LessEqual.of_membership_successor with hi
+        have lt : i < r by arith
+        rw seriesTruncate.coeff_below with *
+        exact initial with i, (membership.of_Less with lt)
+      have equal := seriesMul.coeff_congr at R, q, a,
+        seriesTruncate(R, b, r), n with *
+      unfold recurrenceNumerator
+      rw seriesTruncate.coeff_below with *
+      exact equal
+    . have above : r ≤ n by arith
+      have equation := recurrence with n, hn, above
+      rw [recurrenceNumerator.coeff_ge with *,
+        seriesMul.coeff_split_last, unit]
+      unfold recurrenceHistory at equation
+      rw equation
+      ring
+  . intro equation
+    constructor
+    . apply seriesMul.prefix_cancel with *{6}
+      intros n hn
+      have natural := natural.member at r with hn
+      have below := Less.of_membership with hn
+      rw equation
+      unfold recurrenceNumerator
+      rw [seriesTruncate.coeff_below with *, seriesTruncate.mul_coeff with *]
+      rfl
+    . intros n hn above
+      have natural := nat.omega.backward with hn
+      have coefficients : seriesCoeff(a * q, n) =
+          seriesCoeff(recurrenceNumerator(R, q, b, r), n) by rw equation
+      rw [seriesMul.coeff_split_last, unit,
+        recurrenceNumerator.coeff_ge with *] at coefficients
+      unfold recurrenceHistory
+      linear_combination coefficients
+
+theorem recurrence.solution (q p : powerSeriesRing(R))
+  requires unit : seriesCoeff(q, 0) = R.one
+  shows (p * q⁻¹) * q = p
+proof
+  have invertible := seriesUnit.of_constant_one with *
+  have cancel := unitInverse.mul with *
+  have rearrange : (p * q⁻¹) * q =
+      p * (q⁻¹ * q) by ring
+  rw [rearrange, cancel]
+  ring
+
+theorem recurrence.unique (q p a b : powerSeriesRing(R))
+  requires unit : seriesCoeff(q, 0) = R.one
+  requires first : a * q = p
+  requires second : b * q = p
+  shows a = b
+proof
+  have invertible := seriesUnit.of_constant_one with *
+  have cancel := unitInverse.mul with *
+  have firstCancel : (a * q) * q⁻¹ = a
+    have rearrange : (a * q) * q⁻¹ =
+        a * (q⁻¹ * q) by ring
+    rw [rearrange, cancel]
+    ring
+  have secondCancel : (b * q) * q⁻¹ = b
+    have rearrange : (b * q) * q⁻¹ =
+        b * (q⁻¹ * q) by ring
+    rw [rearrange, cancel]
+    ring
+  rw first at firstCancel
+  rw second at secondCancel
+  cc
+
+-- The lag sum has n+1 entries, with the entries beyond r identically zero.
+theorem recurrenceDenominator.product_coeff
+    (c a : powerSeriesRing(R), r n : Nat)
+  shows seriesCoeff(recurrenceDenominator(R, c, r) * a, succ(n)) =
+    seriesCoeff(a, succ(n)) -
+      finiteRingSum(succ(n), R.carrier, R.add, R.zero, R.neg, R.mul, R.one,
+        seriesDiagonal(R, seriesTruncate(R, c, r), a, n))
+proof
+  have above : (1:N) ≤ succ(n) by arith
+  have sum : (1:N) + n = succ(n) by arith
+  have difference := sub.of_add_eq_left with sum
+  have power : seriesX(R) ^ 1 = seriesX(R) by rw Ring.pow_one
+  have shift := seriesX.mul_pow_coeff_ge at R,
+    seriesTruncate(R, c, r) * a, 1, succ(n) with *
+  rw [power, difference] at shift
+  have expand : recurrenceDenominator(R, c, r) * a =
+      a - seriesX(R) * (seriesTruncate(R, c, r) * a)
+    rw recurrenceDenominator.expand
+    ring
+  rw [expand, powerSeriesRing.coeff_sub, shift, powerSeriesRing.coeff_mul]
+  rfl
+
+theorem LinearRecurrence.finite_order_iff
+    (c a b : powerSeriesRing(R), r : Nat)
+  requires positive : 0 < r
+  shows ((∀ n ∈ r, seriesCoeff(a, n) = seriesCoeff(b, n)) ∧
+      (∀ n ∈ ℕ, r ≤ succ(n) → seriesCoeff(a, succ(n)) =
+        finiteRingSum(succ(n), R.carrier, R.add, R.zero, R.neg, R.mul, R.one,
+          seriesDiagonal(R, seriesTruncate(R, c, r), a, n)))) ↔
+    a * recurrenceDenominator(R, c, r) =
+      recurrenceNumerator(R, recurrenceDenominator(R, c, r), b, r)
+proof
+  have unit := recurrenceDenominator.constant at R, c, r with *
+  have translation := LinearRecurrence.iff_equation at R,
+    recurrenceDenominator(R, c, r), a, b, r with *
+  constructor
+  . intro data
+    obtain ⟨initial, steps⟩ := data
+    apply translation.forward
+    refine ⟨initial, ?_⟩
+    intros n hn above
+    have natural := nat.omega.backward with hn
+    have nonzero : n ≠ 0 by arith
+    have split := natural.zero_or_successor with natural
+    have successor : ∃ k, Nat(k) ∧ n = succ(k) by tauto
+    obtain ⟨k, kNat, shape⟩ := successor
+    have bound : r ≤ succ(k) by arith
+    have index := nat.omega.forward at k with *
+    have step := steps with k, index, bound
+    have coefficient := recurrenceDenominator.product_coeff at R, c, a, r, k with *
+    have commute : recurrenceDenominator(R, c, r) * a =
+        a * recurrenceDenominator(R, c, r) by ring
+    rw [commute, seriesMul.coeff_split_last, unit, step] at coefficient
+    unfold recurrenceHistory
+    rw shape
+    linear_combination coefficient + step
+  . intro equation
+    have data := translation.backward with equation
+    refine ⟨data.left, ?_⟩
+    intros n hn above
+    have natural := nat.omega.backward with hn
+    have index := nat.omega.forward at succ(n) with *
+    have step := data.right with succ(n), index, above
+    have coefficient := recurrenceDenominator.product_coeff at R, c, a, r, n with *
+    have commute : recurrenceDenominator(R, c, r) * a =
+        a * recurrenceDenominator(R, c, r) by ring
+    rw [commute, seriesMul.coeff_split_last, unit] at coefficient
+    unfold recurrenceHistory at step
+    linear_combination step - coefficient
+
+theorem LinearRecurrence.exists_unique
+    (c b : powerSeriesRing(R), r : Nat)
+  shows ∃ a ∈ powerSeriesRing(R),
+    ((∀ n ∈ r, seriesCoeff(a, n) = seriesCoeff(b, n)) ∧
+      LinearRecurrence(R, recurrenceDenominator(R, c, r), a, r)) ∧
+    (∀ d ∈ powerSeriesRing(R),
+      ((∀ n ∈ r, seriesCoeff(d, n) = seriesCoeff(b, n)) ∧
+        LinearRecurrence(R, recurrenceDenominator(R, c, r), d, r)) → d = a)
+proof
+  have unit := recurrenceDenominator.constant at R, c, r with *
+  have invertible := seriesUnit.of_constant_one with *
+  have solution := recurrence.solution at R, recurrenceDenominator(R, c, r),
+    recurrenceNumerator(R, recurrenceDenominator(R, c, r), b, r) with *
+  have translation := LinearRecurrence.iff_equation at R,
+    recurrenceDenominator(R, c, r),
+    recurrenceNumerator(R, recurrenceDenominator(R, c, r), b, r) *
+      recurrenceDenominator(R, c, r)⁻¹, b, r with *
+  refine ⟨recurrenceNumerator(R, recurrenceDenominator(R, c, r), b, r) *
+    recurrenceDenominator(R, c, r)⁻¹, _,
+    translation.backward with solution, ?_⟩
+  . typecheck
+  . intros d hd data
+    have translated := LinearRecurrence.iff_equation at R,
+      recurrenceDenominator(R, c, r), d, b, r with *
+    have equation := translated.forward with data
+    exact recurrence.unique with unit, equation, solution
+
+end Rings

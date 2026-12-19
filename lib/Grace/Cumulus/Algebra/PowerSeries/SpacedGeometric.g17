@@ -1,0 +1,157 @@
+-- Geometric series supported in multiples of a positive degree (ZF).
+-- Part of Cumulus, the Grace17 mathematics library.
+-- Copyright (c) 2026 Grant Passmore and the Cumulus contributors.
+-- Released under the Apache License 2.0. See LICENSE in the repository root.
+-- Authors: David Knothe
+
+module Grace.Cumulus.Algebra.PowerSeries.SpacedGeometric
+import Geometric
+import NumberTheory.Modular
+
+section Rings
+variable (R : Set)
+hypothesis comm : CommRing(R)
+
+defgraph seriesSpacedGeometric (j : Nat) (n ∈ ℕ) : R.carrier :=
+  singleValue(R.carrier, R.zero, R.one, 0, mod(n, j))
+proof
+  have zero := Ring.zero_mem at R with *
+  have one := Ring.one_mem at R with *
+  exact singleValue.closed with *
+
+instance seriesSpacedGeometric.ring_mem (j : Nat)
+  shows seriesSpacedGeometric(R, j) ∈ powerSeriesRing(R)
+proof
+  have sequence := seriesSpacedGeometric.function at R, j with *
+  exact powerSeriesRing.mem_iff.backward with
+    (powerSeries.mem_iff.backward with sequence)
+
+theorem seriesSpacedGeometric.coeff (j n : Nat)
+  shows seriesCoeff(seriesSpacedGeometric(R, j), n) =
+    singleValue(R.carrier, R.zero, R.one, 0, n % j)
+proof
+  have index := nat.omega.forward at n with *
+  unfold seriesCoeff
+  exact seriesSpacedGeometric.value with *
+
+theorem seriesSpacedGeometric.coeff_multiple (j k : Nat)
+  requires positive : 0 < j
+  shows seriesCoeff(seriesSpacedGeometric(R, j), j * k) = R.one
+proof
+  have nonzero : j ≠ 0 by arith
+  have modular := mod.add_multiple at j, 0, k with *
+  have degree : (0:N) + j * k = j * k by ring
+  rw [degree, mod.zero_left] at modular
+  have zero := Ring.zero_mem at R with *
+  have one := Ring.one_mem at R with *
+  rw [seriesSpacedGeometric.coeff, modular]
+  have reflexive : (0:N) = 0 by rfl
+  exact singleValue.same with *
+
+theorem seriesSpacedGeometric.coeff_other (j n : Nat)
+  requires remainder : n % j ≠ 0
+  shows seriesCoeff(seriesSpacedGeometric(R, j), n) = R.zero
+proof
+  have zero := Ring.zero_mem at R with *
+  have one := Ring.one_mem at R with *
+  rw seriesSpacedGeometric.coeff
+  exact singleValue.other with *
+
+theorem seriesSpacedGeometric.coeff_of_divides (j n : Nat)
+  requires positive : 0 < j
+  requires multiple : j ∣ n
+  shows seriesCoeff(seriesSpacedGeometric(R, j), n) = R.one
+proof
+  obtain ⟨k, kNat, equation⟩ := multiple
+  rw ← equation
+  exact seriesSpacedGeometric.coeff_multiple with *
+
+theorem seriesSpacedGeometric.coeff_of_not_divides (j n : Nat)
+  requires positive : 0 < j
+  requires notMultiple : ¬j ∣ n
+  shows seriesCoeff(seriesSpacedGeometric(R, j), n) = R.zero
+proof
+  have nonzero : j ≠ 0 by arith
+  have remainder : n % j ≠ 0
+    intro zero
+    exact notMultiple with (mod.zero_iff.forward at j, n with nonzero, zero)
+  exact seriesSpacedGeometric.coeff_other with *
+
+theorem seriesSpacedGeometric.coeff_shift (j n : Nat)
+  requires positive : 0 < j
+  requires above : j ≤ n
+  shows seriesCoeff(seriesSpacedGeometric(R, j), n) =
+    seriesCoeff(seriesSpacedGeometric(R, j), sub(n, j))
+proof
+  have nonzero : j ≠ 0 by arith
+  have difference := sub.closed at n, j
+  have restore := sub.add_cancel with *
+  have modular := mod.add_multiple at j, sub(n, j), 1 with *
+  have degree : sub(n, j) + j * (1:N) = sub(n, j) + j by ring
+  rw [degree, restore] at modular
+  rw [(seriesSpacedGeometric.coeff at R, j, n with *),
+    (seriesSpacedGeometric.coeff at R, j, sub(n, j) with *), modular]
+  rfl
+
+theorem seriesSpacedGeometric.mul (j : Nat)
+  requires positive : 0 < j
+  shows (Ring.one(powerSeriesRing(R)) - seriesX(R) ^ j) *
+    seriesSpacedGeometric(R, j) = Ring.one(powerSeriesRing(R))
+proof
+  apply powerSeriesRing.ext
+  intros n hn
+  have natural := nat.omega.backward with hn
+  have one := Ring.one_mem at R with *
+  have zero := Ring.zero_mem at R with *
+  rw [seriesX.pow, powerSeriesRing.coeff_one]
+  by_cases below : n < j
+  . rw [(seriesMonomial.denominator_coeff_below at R,
+      seriesSpacedGeometric(R, j), R.one, j, n with *),
+      seriesSpacedGeometric.coeff, (mod.of_less at j, n with *)]
+    unfold seriesOne
+    unfold seriesConstant
+    unfold seriesMonomial
+    unfold seriesCoeff
+    symm
+    exact coefficientSingle.value with *
+  . have above : j ≤ n by arith
+    have different : n ≠ 0 by arith
+    rw [(seriesMonomial.denominator_coeff_ge at R,
+      seriesSpacedGeometric(R, j), R.one, j, n with *),
+      (seriesSpacedGeometric.coeff_shift at R, j, n with *)]
+    have coefficient : seriesCoeff(seriesOne(R), n) = R.zero
+      unfold seriesOne
+      unfold seriesConstant
+      exact seriesMonomial.coeff_other with *
+    rw coefficient
+    ring
+
+theorem seriesSpacedGeometric.inverse (j : Nat)
+  requires positive : 0 < j
+  shows (Ring.one(powerSeriesRing(R)) - seriesX(R) ^ j)⁻¹ = seriesSpacedGeometric(R, j)
+proof
+  have one := Ring.one_mem at R with *
+  have constant : seriesCoeff(Ring.one(powerSeriesRing(R)) - seriesX(R) ^ j, 0) = R.one
+    rw seriesX.pow
+    exact seriesMonomial.denominator_constant with *
+  have unit := seriesUnit.of_constant_one with *
+  have product : seriesSpacedGeometric(R, j) *
+      (Ring.one(powerSeriesRing(R)) - seriesX(R) ^ j) = Ring.one(powerSeriesRing(R))
+    have commute : seriesSpacedGeometric(R, j) *
+        (Ring.one(powerSeriesRing(R)) - seriesX(R) ^ j) =
+        (Ring.one(powerSeriesRing(R)) - seriesX(R) ^ j) *
+          seriesSpacedGeometric(R, j) by ring
+    rw commute
+    exact seriesSpacedGeometric.mul with *
+  exact unitInverse.eq_of_mul with unit, product
+
+theorem seriesSpacedGeometric.finite (j d : Nat)
+  shows (Ring.one(powerSeriesRing(R)) - seriesX(R) ^ j) *
+    geometricSum(powerSeriesRing(R), seriesX(R) ^ j, d) =
+      Ring.one(powerSeriesRing(R)) - seriesX(R) ^ (d * j)
+proof
+  have geometric := geometricSum.mul at powerSeriesRing(R), seriesX(R) ^ j, d with *
+  have degree : j * d = d * j by ring
+  rwa [← Ring.pow_mul, degree] at geometric
+
+end Rings

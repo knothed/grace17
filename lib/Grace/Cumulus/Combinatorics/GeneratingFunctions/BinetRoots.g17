@@ -1,0 +1,105 @@
+-- The two real characteristic roots of the Fibonacci recurrence (ZF).
+-- Part of Cumulus, the Grace17 mathematics library.
+-- Copyright (c) 2026 Grant Passmore and the Cumulus contributors.
+-- Released under the Apache License 2.0. See LICENSE in the repository root.
+-- Authors: David Knothe
+
+module Grace.Cumulus.Combinatorics.GeneratingFunctions.BinetRoots
+import Real.Sqrt
+import Real.Power
+import Real.Natural
+
+instance binetSqrt.real
+  shows Real(realSqrt((5:R)))
+proof
+  have nonnegative : (0:R) ≤ (5:R) by linarith
+  exact realSqrt.real with *
+
+def binetAlpha : Real := ((1:R) + realSqrt((5:R))) / (2:R)
+def binetBeta : Real := ((1:R) - realSqrt((5:R))) / (2:R)
+
+theorem binetSqrt.square
+  shows realSqrt((5:R)) * realSqrt((5:R)) = (5:R)
+proof
+  have nonnegative : (0:R) ≤ (5:R) by linarith
+  exact realSqrt.square with nonnegative
+
+theorem binetSqrt.positive
+  shows (0:R) < realSqrt((5:R))
+proof
+  have nonnegative : NonnegativeReal((5:R))
+    apply NonnegativeReal.of_le
+    linarith
+  have nonzero : (5:R) ≠ (0:R) by linarith
+  have positive := sqrt.positive with nonnegative, nonzero
+  simpa [sqrt] using positive
+
+theorem binetSqrt.sqrt
+  shows realSqrt((5:R)) = sqrt((5:R))
+proof
+  unfold sqrt
+  rfl
+
+theorem binetAlpha.twice
+  shows (2:R) * binetAlpha = (1:R) + realSqrt((5:R))
+proof
+  have nonzero : (2:R) ≠ (0:R) by linarith
+  have inverse := realInvValue.mul_right with *
+  unfold binetAlpha
+  rw realDiv.eq_mul_inv
+  linear_combination ((1:R) + realSqrt((5:R))) * inverse
+
+theorem binetBeta.twice
+  shows (2:R) * binetBeta = (1:R) - realSqrt((5:R))
+proof
+  have nonzero : (2:R) ≠ (0:R) by linarith
+  have inverse := realInvValue.mul_right with *
+  unfold binetBeta
+  rw realDiv.eq_mul_inv
+  linear_combination ((1:R) - realSqrt((5:R))) * inverse
+
+theorem binetRoots.sum
+  shows binetAlpha + binetBeta = (1:R)
+proof
+  have first := binetAlpha.twice
+  have second := binetBeta.twice
+  linarith
+
+theorem binetRoots.product
+  shows binetAlpha * binetBeta = -(1:R)
+proof
+  have first := binetAlpha.twice
+  have second := binetBeta.twice
+  have square := binetSqrt.square
+  have scaled : (4:R) * (binetAlpha * binetBeta) = -(4:R)
+    linear_combination ((2:R) * binetBeta) * first +
+      ((1:R) + realSqrt((5:R))) * second - square
+  linarith
+
+theorem binetRoots.difference
+  shows binetAlpha - binetBeta = realSqrt((5:R))
+proof
+  have first := binetAlpha.twice
+  have second := binetBeta.twice
+  linarith
+
+theorem binetRoots.distinct
+  shows binetAlpha - binetBeta ≠ (0:R)
+proof
+  have positive := binetSqrt.positive
+  rw binetRoots.difference
+  linarith
+
+theorem binetAlpha.sqrt
+  shows binetAlpha = ((1:R) + sqrt((5:R))) / (2:R)
+proof
+  unfold binetAlpha
+  rw binetSqrt.sqrt
+  rfl
+
+theorem binetBeta.sqrt
+  shows binetBeta = ((1:R) - sqrt((5:R))) / (2:R)
+proof
+  unfold binetBeta
+  rw binetSqrt.sqrt
+  rfl

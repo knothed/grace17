@@ -1,0 +1,46 @@
+-- The bundled ring of integers (ZF).
+-- Part of Cumulus, the Grace17 mathematics library.
+-- Copyright (c) 2026 Grant Passmore and the Cumulus contributors.
+-- Released under the Apache License 2.0. See LICENSE in the repository root.
+-- Authors: David Knothe
+
+module Grace.Cumulus.Algebra.Ring.Integer
+import Homomorphism
+import Int.Embedding
+
+def integerRing : Set :=
+  Ring.mk(ℤ, integerAdd, integerZero, integerNeg, integerMul, integerOne)
+
+instance integerRing.comm_ring
+  shows CommRing(integerRing)
+proof
+  unfold integerRing
+  exact CommRing.of_parts with integers.comm_ring
+
+theorem integerRing.carrier
+  shows Ring.carrier(integerRing) = ℤ
+proof
+  simp [integerRing, Ring.mk.carrier]
+
+instance integerRing.of_nat (n : Nat)
+  shows integerOfNat(n) ∈ integerRing
+proof
+  rw integerRing.carrier
+  exact integerOfNat.integer with *
+
+theorem integerRing.numeral (n : Nat)
+  shows ringNat(Ring.add(integerRing), Ring.zero(integerRing),
+    Ring.one(integerRing), n) = integerOfNat(n)
+proof
+  induction n
+  | zero =>
+    rw [ringNat.zero, integerOfNat.zero]
+    simp [integerRing, Ring.mk.zero]
+  | succ(k) using ih =>
+    rw [ringNat.succ, ih]
+    have step := integerOfNat.add_one at k
+    have index : k + 1 = succ(k) by arith
+    rw index at step
+    symm
+    simpa [integerRing, Ring.mk.add, Ring.mk.one,
+      integerAddValue.notation] using step

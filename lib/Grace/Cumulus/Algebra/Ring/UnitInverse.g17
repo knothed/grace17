@@ -1,0 +1,50 @@
+-- Multiplicative inverses of ring units (ZF).
+-- Part of Cumulus, the Grace17 mathematics library.
+-- Copyright (c) 2026 Grant Passmore and the Cumulus contributors.
+-- Released under the Apache License 2.0. See LICENSE in the repository root.
+-- Authors: David Knothe
+
+module Grace.Cumulus.Algebra.Ring.UnitInverse
+import Homomorphism
+
+section Rings
+variable (R : Set)
+hypothesis comm : CommRing(R)
+
+predicate RingUnit (a : Set) :=
+  a ∈ R ∧ (∃ b ∈ R, b * a = R.one)
+
+defunique unitInverse (a : R) (b ∈ R.carrier) := b * a = R.one
+requires unit : RingUnit(R, a)
+proof
+  obtain ⟨member, b, hb, product⟩ := unit
+  exact ⟨b, hb, product⟩
+uniqueness
+  intros u hu first v hv second
+  linear_combination v * first - u * second
+
+instance unitInverse.mem (a : R)
+  requires unit : RingUnit(R, a)
+  shows unitInverse(R, a) ∈ R
+proof
+  have selected := unitInverse.selected at R, a with *
+  exact selected.left
+
+theorem unitInverse.mul (a : R)
+  requires unit : RingUnit(R, a)
+  shows unitInverse(R, a) * a = R.one
+proof
+  have selected := unitInverse.selected at R, a with *
+  exact selected.right
+
+theorem unitInverse.eq_of_mul (a b : R)
+  requires unit : RingUnit(R, a)
+  requires product : b * a = R.one
+  shows unitInverse(R, a) = b
+proof
+  have inverse := unitInverse.mul with *
+  linear_combination b * inverse - unitInverse(R, a) * product
+
+end Rings
+
+notation postfix 90 "⁻¹" => unitInverse(R, _) via hypothesis CommRing(R) for R.carrier

@@ -1,0 +1,154 @@
+-- Coefficients of finite sums and recursive finite products of series (ZF).
+-- Part of Cumulus, the Grace17 mathematics library.
+-- Copyright (c) 2026 Grant Passmore and the Cumulus contributors.
+-- Released under the Apache License 2.0. See LICENSE in the repository root.
+-- Authors: David Knothe
+
+module Grace.Cumulus.Algebra.PowerSeries.Finite
+import Coefficients
+import Ring.FiniteProduct
+
+section Rings
+variable (R D w : Set)
+hypothesis comm : CommRing(R)
+hypothesis weights : w : D → Ring.carrier(powerSeriesRing(R))
+
+defgraph seriesCoefficientWeights (n : Nat) (i ∈ D) : R.carrier :=
+  seriesCoeff(w(i), n)
+proof
+  have value := FunctionBetween.apply_closed with weights, member
+  have series := powerSeriesRing.mem_iff.forward at R, w(i) with *
+  exact seriesCoeff.mem with *
+
+theorem indexedRingSum.coeff (f : Set, m n : Nat)
+  requires indices : f : m → D
+  shows seriesCoeff(indexedRingSum(w, f, Ring.add(powerSeriesRing(R)),
+      Ring.zero(powerSeriesRing(R)), m), n) =
+    indexedRingSum(seriesCoefficientWeights(R, D, w, n), f, R.add, R.zero, m)
+proof
+  induction m generalizing f
+  | zero =>
+    intros f indices
+    rw [indexedRingSum, indexedRingSum, powerSeriesRing.zero]
+    exact seriesZero.coeff with *
+  | succ(k) using ih =>
+    intros f indices
+    have subset : k ⊆ succ(k)
+      intros i hi
+      exact membership.into_successor with *
+    have restricted := restrict.domain_function at f, succ(k), D, k with *
+    have smaller : ∀ i ∈ k, w(f(i)) = w(restrict(f, k)(i))
+      intros i hi
+      rw restrict.domain_apply at f, succ(k), D, k, i with *
+      rfl
+    have smallerCoeff : ∀ i ∈ k,
+        seriesCoefficientWeights(R, D, w, n)(f(i)) =
+        seriesCoefficientWeights(R, D, w, n)(restrict(f, k)(i))
+      intros i hi
+      rw restrict.domain_apply at f, succ(k), D, k, i with *
+      rfl
+    have prefix := indexedRingSum.congr at w, w, f, restrict(f, k),
+      Ring.add(powerSeriesRing(R)), Ring.zero(powerSeriesRing(R)), k with *
+    have prefixCoeff := indexedRingSum.congr at seriesCoefficientWeights(R, D, w, n),
+      seriesCoefficientWeights(R, D, w, n), f, restrict(f, k), R.add, R.zero, k with *
+    have previous := ih with restrict(f, k), restricted
+    have parts := CommRing.parts at powerSeriesRing(R) with *
+    have values := WeightedValues.of_functions with weights, restricted
+    have closure := indexedRingSum.closed at Ring.carrier(powerSeriesRing(R)),
+      Ring.add(powerSeriesRing(R)), Ring.zero(powerSeriesRing(R)),
+      Ring.neg(powerSeriesRing(R)), Ring.mul(powerSeriesRing(R)),
+      Ring.one(powerSeriesRing(R)), w, restrict(f, k), k with *
+    have prefixIn := closure with values
+    have last := membership.self_successor at k with *
+    have index := FunctionBetween.apply_closed with indices, last
+    have value := FunctionBetween.apply_closed with weights, index
+    have firstSeries := powerSeriesRing.mem_iff.forward at R,
+      indexedRingSum(w, restrict(f, k), Ring.add(powerSeriesRing(R)),
+        Ring.zero(powerSeriesRing(R)), k) with *
+    have lastSeries := powerSeriesRing.mem_iff.forward at R, w(f(k)) with *
+    rw [indexedRingSum, indexedRingSum, (prefix with smaller),
+      (powerSeriesRing.add_apply at R,
+        indexedRingSum(w, restrict(f, k), Ring.add(powerSeriesRing(R)),
+          Ring.zero(powerSeriesRing(R)), k), w(f(k)) with *),
+      (seriesAdd.coeff at R,
+        indexedRingSum(w, restrict(f, k), Ring.add(powerSeriesRing(R)),
+          Ring.zero(powerSeriesRing(R)), k), w(f(k)), n with *),
+      previous, (prefixCoeff with smallerCoeff),
+      (seriesCoefficientWeights.value at R, D, w, n, f(k) with *)]
+    rfl
+
+theorem finiteRingSum.coeff (n : Nat)
+  requires finite : Finite(D)
+  shows seriesCoeff(finiteRingSum(D, Ring.carrier(powerSeriesRing(R)),
+      Ring.add(powerSeriesRing(R)), Ring.zero(powerSeriesRing(R)),
+      Ring.neg(powerSeriesRing(R)), Ring.mul(powerSeriesRing(R)),
+      Ring.one(powerSeriesRing(R)), w), n) =
+    finiteRingSum(D, R.carrier, R.add, R.zero, R.neg, R.mul, R.one,
+      seriesCoefficientWeights(R, D, w, n))
+proof
+  have parts := CommRing.parts at powerSeriesRing(R) with *
+  have sourceParts := CommRing.parts with comm
+  have coefficientWeights := seriesCoefficientWeights.function at R, D, w, n with *
+  have selected := finiteRingSum.selected at D,
+    Ring.carrier(powerSeriesRing(R)), Ring.add(powerSeriesRing(R)),
+    Ring.zero(powerSeriesRing(R)), Ring.neg(powerSeriesRing(R)),
+    Ring.mul(powerSeriesRing(R)), Ring.one(powerSeriesRing(R)), w with *
+  obtain ⟨m, mNat, f, enumeration, equation⟩ := selected.right
+  have injective := Bijective.injective with enumeration
+  have indices := Injective.function with injective
+  have targetSum := finiteRingSum.enumeration at D, R.carrier, R.add,
+    R.zero, R.neg, R.mul, R.one, seriesCoefficientWeights(R, D, w, n), f, m with *
+  rw [equation, targetSum]
+  exact indexedRingSum.coeff with *
+
+end Rings
+
+section Products
+variable (R : Set)
+hypothesis comm : CommRing(R)
+
+theorem finiteRingProduct.coeff_empty (w : Set, n : Nat)
+  requires weights : w : ∅ → Ring.carrier(powerSeriesRing(R))
+  shows seriesCoeff(finiteRingProduct(∅, Ring.carrier(powerSeriesRing(R)),
+    Ring.add(powerSeriesRing(R)), Ring.zero(powerSeriesRing(R)),
+    Ring.neg(powerSeriesRing(R)), Ring.mul(powerSeriesRing(R)),
+    Ring.one(powerSeriesRing(R)), w), n) = seriesCoeff(seriesOne(R), n)
+proof
+  have parts := CommRing.parts at powerSeriesRing(R) with *
+  rw [finiteRingProduct.empty, powerSeriesRing.one]
+  rfl
+
+-- Inserting a factor convolves its coefficients with the previous product.
+theorem finiteRingProduct.coeff_insert (D w k : Set, n : Nat)
+  requires finite : Finite(D)
+  requires weights : w : insert(k, D) → Ring.carrier(powerSeriesRing(R))
+  requires fresh : ¬(k ∈ D)
+  shows seriesCoeff(finiteRingProduct(insert(k, D),
+      Ring.carrier(powerSeriesRing(R)), Ring.add(powerSeriesRing(R)),
+      Ring.zero(powerSeriesRing(R)), Ring.neg(powerSeriesRing(R)),
+      Ring.mul(powerSeriesRing(R)), Ring.one(powerSeriesRing(R)), w), n) =
+    finiteRingSum(succ(n), R.carrier, R.add, R.zero, R.neg, R.mul, R.one,
+      seriesDiagonal(R,
+        finiteRingProduct(D, Ring.carrier(powerSeriesRing(R)),
+          Ring.add(powerSeriesRing(R)), Ring.zero(powerSeriesRing(R)),
+          Ring.neg(powerSeriesRing(R)), Ring.mul(powerSeriesRing(R)),
+          Ring.one(powerSeriesRing(R)), restrict(w, D)), w(k), n))
+proof
+  have parts := CommRing.parts at powerSeriesRing(R) with *
+  have subset : D ⊆ insert(k, D)
+    intros i hi
+    exact insert.contains with hi
+  have restricted := restrict.domain_function at w, insert(k, D),
+    Ring.carrier(powerSeriesRing(R)), D with *
+  have index := insert.self at k, D
+  have last := FunctionBetween.apply_closed with weights, index
+  have firstSeries := powerSeriesRing.mem_iff.forward at R,
+    finiteRingProduct(D, Ring.carrier(powerSeriesRing(R)),
+      Ring.add(powerSeriesRing(R)), Ring.zero(powerSeriesRing(R)),
+      Ring.neg(powerSeriesRing(R)), Ring.mul(powerSeriesRing(R)),
+      Ring.one(powerSeriesRing(R)), restrict(w, D)) with *
+  have lastSeries := powerSeriesRing.mem_iff.forward with *
+  rw [finiteRingProduct.insert, powerSeriesRing.mul_apply]
+  exact seriesMul.coeff with *
+
+end Products

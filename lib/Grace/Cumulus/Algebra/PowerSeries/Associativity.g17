@@ -1,0 +1,213 @@
+-- Associativity of formal Cauchy multiplication through finite triple sums.
+-- Part of Cumulus, the Grace17 mathematics library.
+-- Copyright (c) 2026 Grant Passmore and the Cumulus contributors.
+-- Released under the Apache License 2.0. See LICENSE in the repository root.
+-- Authors: David Knothe
+
+module Grace.Cumulus.Algebra.PowerSeries.Associativity
+import Operations
+import Ring.CauchyTriples
+
+section Rings
+variable (R : Set)
+hypothesis comm : CommRing(R)
+
+defgraph seriesTriple (a b c : Set, n : Nat)
+    (t ∈ cauchyTriples(n)) : R.carrier :=
+  a(fst(t)) * b(fst(snd(t))) * c(snd(snd(t)))
+requires memberA : a ∈ powerSeries(R)
+requires memberB : b ∈ powerSeries(R)
+requires memberC : c ∈ powerSeries(R)
+proof
+  have data := cauchyTriples.membership.forward with member
+  obtain ⟨i, hi, j, hj, k, hk, shape, total⟩ := data.right
+  have iNat := natural.member at succ(n) with hi
+  have jNat := natural.member at succ(n) with hj
+  have kNat := natural.member at succ(n) with hk
+  have ai := seriesCoeff.mem at R, a, i with *
+  have bj := seriesCoeff.mem at R, b, j with *
+  have ck := seriesCoeff.mem at R, c, k with *
+  unfold seriesCoeff at ai
+  unfold seriesCoeff at bj
+  unfold seriesCoeff at ck
+  rw [shape, fst.pair, snd.pair, fst.pair, snd.pair]
+  typecheck
+
+theorem seriesTriple.pair (a b c : Set, n i j k : Nat)
+  requires memberA : a ∈ powerSeries(R)
+  requires memberB : b ∈ powerSeries(R)
+  requires memberC : c ∈ powerSeries(R)
+  requires total : i + j + k = n
+  shows seriesTriple(R, a, b, c, n)((i, (j, k))) = a(i) * b(j) * c(k)
+proof
+  have member := cauchyTriples.contains with total
+  rw seriesTriple.value at R, a, b, c, n, (i, (j, k)) with *
+  simp [fst.pair, snd.pair]
+
+defgraph seriesFiberWeights (a b c : Set, n s : Nat) (i ∈ succ(s)) :
+    R.carrier := seriesDiagonal(R, a, b, s)(i) * c(sub(n, s))
+requires memberA : a ∈ powerSeries(R)
+requires memberB : b ∈ powerSeries(R)
+requires memberC : c ∈ powerSeries(R)
+proof
+  have diagonal := seriesDiagonal.function at R, a, b, s with *
+  have left := FunctionBetween.apply_closed with diagonal, member
+  have difference := sub.closed at n, s
+  have right := seriesCoeff.mem at R, c, sub(n, s) with *
+  typecheck
+
+-- The coefficient of (ab)c is the sum of a_i b_j c_k over i+j+k=n.
+theorem seriesMul.triple_sum (a b c : Set, n : Nat)
+  requires memberA : a ∈ powerSeries(R)
+  requires memberB : b ∈ powerSeries(R)
+  requires memberC : c ∈ powerSeries(R)
+  shows seriesCoeff(seriesMul(R, seriesMul(R, a, b), c), n) =
+    finiteRingSum(cauchyTriples(n), R.carrier, R.add, R.zero, R.neg,
+      R.mul, R.one, seriesTriple(R, a, b, c, n))
+proof
+  have parts := CommRing.parts with comm
+  have finiteD := cauchyTriples.finite at n
+  have finiteC := Finite.natural at succ(n)
+  have triples := seriesTriple.function at R, a, b, c, n with *
+  have degrees := cauchyFirstDegree.function at n
+  have ab := seriesMul.mem at R, a, b with *
+  have diagonal := seriesDiagonal.function at R, seriesMul(R, a, b), c, n with *
+  have grouped := finitePushforward.function at cauchyTriples(n), succ(n),
+    R.carrier, R.add, R.zero, R.neg, R.mul, R.one, cauchyFirstDegree(n),
+    seriesTriple(R, a, b, c, n) with *
+  have entries : ∀ s ∈ succ(n),
+      finitePushforward(cauchyTriples(n), succ(n), R.carrier, R.add,
+        R.zero, R.neg, R.mul, R.one, cauchyFirstDegree(n),
+        seriesTriple(R, a, b, c, n))(s) =
+      seriesDiagonal(R, seriesMul(R, a, b), c, n)(s)
+    intros s hs
+    have sNat := natural.member at succ(n) with hs
+    have difference := sub.closed at n, s
+    have finiteS := Finite.natural at succ(s)
+    have weights := seriesFiberWeights.function at R, a, b, c, n, s with *
+    have abWeights := seriesDiagonal.function at R, a, b, s with *
+    have subset : finiteSumFiber(cauchyTriples(n), cauchyFirstDegree(n), s)
+        ⊆ cauchyTriples(n)
+      intros t ht
+      exact (finiteSumFiber.membership.forward with ht).left
+    have restricted := restrict.domain_function at seriesTriple(R, a, b, c, n),
+      cauchyTriples(n), R.carrier,
+      finiteSumFiber(cauchyTriples(n), cauchyFirstDegree(n), s) with *
+    have bijective := cauchyTripleAt.bijective with *
+    have matching : ∀ i ∈ succ(s), seriesFiberWeights(R, a, b, c, n, s)(i) =
+        restrict(seriesTriple(R, a, b, c, n),
+          finiteSumFiber(cauchyTriples(n), cauchyFirstDegree(n), s))(cauchyTripleAt(n, s)(i))
+      intros i hi
+      have iNat := natural.member at succ(s) with hi
+      have jNat := sub.closed at s, i
+      have boundI := LessEqual.of_membership_successor with hi
+      have boundS := LessEqual.of_membership_successor with hs
+      have sumIJ := sub.add_cancel_left with boundI
+      have sumSK := sub.add_cancel_left with boundS
+      have total : i + sub(s, i) + sub(n, s) = n by cc
+      have function := cauchyTripleAt.function at n, s with *
+      have image := FunctionBetween.apply_closed with function, hi
+      have restrictedValue := restrict.domain_apply at
+        seriesTriple(R, a, b, c, n), cauchyTriples(n), R.carrier,
+        finiteSumFiber(cauchyTriples(n), cauchyFirstDegree(n), s),
+        cauchyTripleAt(n, s)(i) with *
+      rw [(seriesFiberWeights.value at R, a, b, c, n, s, i with *),
+        (seriesDiagonal.value at R, a, b, s, i with *), restrictedValue,
+        (cauchyTripleAt.value at n, s, i with *),
+        (seriesTriple.pair at R, a, b, c, n, i, sub(s, i), sub(n, s) with *)]
+      rfl
+    have reindexed := finiteRingSum.reindex at succ(s),
+      finiteSumFiber(cauchyTriples(n), cauchyFirstDegree(n), s),
+      R.carrier, R.add, R.zero, R.neg, R.mul, R.one,
+      seriesFiberWeights(R, a, b, c, n, s),
+      restrict(seriesTriple(R, a, b, c, n),
+        finiteSumFiber(cauchyTriples(n), cauchyFirstDegree(n), s)),
+      cauchyTripleAt(n, s) with *
+    have cIn := seriesCoeff.mem at R, c, sub(n, s) with *
+    unfold seriesCoeff at cIn
+    have scaled : ∀ i ∈ succ(s), seriesFiberWeights(R, a, b, c, n, s)(i) =
+        c(sub(n, s)) * seriesDiagonal(R, a, b, s)(i)
+      intros i hi
+      have valueIn := FunctionBetween.apply_closed with abWeights, hi
+      rw seriesFiberWeights.value at R, a, b, c, n, s, i with *
+      ring
+    have scale := finiteRingSum.scale_eq at succ(s), R.carrier, R.add,
+      R.zero, R.neg, R.mul, R.one, seriesDiagonal(R, a, b, s),
+      seriesFiberWeights(R, a, b, c, n, s), c(sub(n, s)) with *
+    have fiber := finitePushforward.fiber at cauchyTriples(n), succ(n),
+      R.carrier, R.add, R.zero, R.neg, R.mul, R.one, cauchyFirstDegree(n),
+      seriesTriple(R, a, b, c, n), s with *
+    have coefficient := seriesMul.coeff at R, a, b, s with *
+    have productIn := seriesCoeff.mem at R, seriesMul(R, a, b), s with *
+    unfold seriesCoeff at coefficient
+    unfold seriesCoeff at productIn
+    rw [fiber, ← reindexed, scale, ← coefficient,
+      (seriesDiagonal.value at R, seriesMul(R, a, b), c, n, s with *)]
+    ring
+  have congruent := finiteRingSum.congr at succ(n), R.carrier, R.add,
+    R.zero, R.neg, R.mul, R.one,
+    finitePushforward(cauchyTriples(n), succ(n), R.carrier, R.add,
+      R.zero, R.neg, R.mul, R.one, cauchyFirstDegree(n),
+      seriesTriple(R, a, b, c, n)),
+    seriesDiagonal(R, seriesMul(R, a, b), c, n) with *
+  have regrouped := finitePushforward.sum at cauchyTriples(n), succ(n),
+    R.carrier, R.add, R.zero, R.neg, R.mul, R.one, cauchyFirstDegree(n),
+    seriesTriple(R, a, b, c, n) with *
+  rw [(seriesMul.coeff at R, seriesMul(R, a, b), c, n with *),
+    ← congruent, ← regrouped]
+  rfl
+
+theorem seriesTriple.cyclic (a b c : Set, n : Nat)
+  requires memberA : a ∈ powerSeries(R)
+  requires memberB : b ∈ powerSeries(R)
+  requires memberC : c ∈ powerSeries(R)
+  shows finiteRingSum(cauchyTriples(n), R.carrier, R.add, R.zero, R.neg,
+      R.mul, R.one, seriesTriple(R, a, b, c, n)) =
+    finiteRingSum(cauchyTriples(n), R.carrier, R.add, R.zero, R.neg,
+      R.mul, R.one, seriesTriple(R, b, c, a, n))
+proof
+  have parts := CommRing.parts with comm
+  have finite := cauchyTriples.finite at n
+  have weightsW := seriesTriple.function at R, a, b, c, n with *
+  have weightsV := seriesTriple.function at R, b, c, a, n with *
+  have bijective := cauchyRotate.bijective at n
+  have entries : ∀ t ∈ cauchyTriples(n),
+      seriesTriple(R, a, b, c, n)(t) =
+      seriesTriple(R, b, c, a, n)(cauchyRotate(n)(t))
+    intros t ht
+    have data := cauchyTriples.membership.forward with ht
+    obtain ⟨i, hi, j, hj, k, hk, shape, total⟩ := data.right
+    have iNat := natural.member at succ(n) with hi
+    have jNat := natural.member at succ(n) with hj
+    have kNat := natural.member at succ(n) with hk
+    have rotated : j + k + i = n by arith
+    have ai := seriesCoeff.mem at R, a, i with *
+    have bj := seriesCoeff.mem at R, b, j with *
+    have ck := seriesCoeff.mem at R, c, k with *
+    rw [(cauchyRotate.value at n, t with *), shape]
+    simp [fst.pair, snd.pair]
+    rw [(seriesTriple.pair at R, a, b, c, n, i, j, k with *),
+      (seriesTriple.pair at R, b, c, a, n, j, k, i with *)]
+    ring
+  exact finiteRingSum.reindex with *
+
+theorem seriesMul.associative (a b c : Set)
+  requires memberA : a ∈ powerSeries(R)
+  requires memberB : b ∈ powerSeries(R)
+  requires memberC : c ∈ powerSeries(R)
+  shows seriesMul(R, seriesMul(R, a, b), c) =
+    seriesMul(R, a, seriesMul(R, b, c))
+proof
+  have ab := seriesMul.mem at R, a, b with *
+  have bc := seriesMul.mem at R, b, c with *
+  have left := seriesMul.mem at R, seriesMul(R, a, b), c with *
+  have right := seriesMul.mem at R, a, seriesMul(R, b, c) with *
+  have swapped := seriesMul.commutative at R, a, seriesMul(R, b, c) with *
+  apply powerSeries.ext with left, right
+  intros n hn
+  have nNat := nat.omega.backward with hn
+  rw [swapped, (seriesMul.triple_sum at R, a, b, c, n with *),
+    (seriesMul.triple_sum at R, b, c, a, n with *)]
+  exact seriesTriple.cyclic with *
+
+end Rings

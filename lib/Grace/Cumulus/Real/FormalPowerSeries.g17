@@ -1,0 +1,21 @@
+-- Real coefficients and coefficientwise integer embedding (ZF).
+-- Part of Cumulus, the Grace17 mathematics library.
+-- Copyright (c) 2026 Grant Passmore and the Cumulus contributors.
+-- Released under the Apache License 2.0. See LICENSE in the repository root.
+-- Authors: David Knothe
+
+module Grace.Cumulus.Real.FormalPowerSeries
+import IntegerHom
+import Power
+import Algebra.PowerSeries.Map
+
+instance realRing.mem (a : Real)
+  shows a ∈ realRing
+proof
+  rw realRing.carrierOf
+  typecheck
+
+theorem realRing.pow (a : Real, n : Nat)
+  shows Ring.pow(realRing, a, n) = realPow(a, n)
+proof
+  simp [Ring.pow, realPow, realRing, Ring.mk.mul, Ring.mk.one]

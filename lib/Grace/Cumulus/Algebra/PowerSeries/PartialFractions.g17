@@ -1,0 +1,122 @@
+-- Factorization and partial fractions for two linear factors (ZF).
+-- Part of Cumulus, the Grace17 mathematics library.
+-- Copyright (c) 2026 Grant Passmore and the Cumulus contributors.
+-- Released under the Apache License 2.0. See LICENSE in the repository root.
+-- Authors: David Knothe
+
+module Grace.Cumulus.Algebra.PowerSeries.PartialFractions
+import SecondOrder
+import Constants
+
+section Rings
+variable (R : Set)
+hypothesis comm : CommRing(R)
+
+theorem seriesConstant.ring_add (a b : R)
+  shows C(a + b) = C(a) + C(b)
+proof
+  rw [seriesConstant.add, powerSeriesRing.add_apply]
+  rfl
+
+theorem seriesConstant.ring_mul (a b : R)
+  shows C(a * b) = C(a) * C(b)
+proof
+  rw [seriesConstant.mul, powerSeriesRing.mul_apply]
+  rfl
+
+theorem seriesConstant.ring_sub (a b : R)
+  shows C(a - b) = C(a) - C(b)
+proof
+  have hom := seriesConstantHom.hom with *
+  have equation := RingHom.map_sub at seriesConstantHom(R), R,
+    powerSeriesRing(R), a, b with *
+  rwa [seriesConstantHom.value, seriesConstantHom.value,
+    seriesConstantHom.value] at equation
+
+theorem seriesConstant.ring_one
+  shows C(R.one) = Ring.one(powerSeriesRing(R))
+proof
+  simp [powerSeriesRing.one, seriesOne]
+
+theorem seriesConstant.ring_zero
+  shows C(R.zero) = Ring.zero(powerSeriesRing(R))
+proof
+  have hom := seriesConstantHom.hom with *
+  have equation := RingHom.map_zero at seriesConstantHom(R), R,
+    powerSeriesRing(R) with *
+  rwa seriesConstantHom.value at equation
+
+theorem seriesMonomial.neg_one
+  shows seriesMonomial(R, -R.one, 1) = -seriesX(R)
+proof
+  have zero : R.zero - R.one = -R.one by ring
+  rw [← seriesMonomial.linear, ← zero, seriesConstant.ring_sub,
+    seriesConstant.ring_zero, seriesConstant.ring_one]
+  ring
+
+theorem seriesLinear.factor (a b : R)
+  requires sum : a + b = R.one
+  requires product : a * b = -R.one
+  shows (Ring.one(powerSeriesRing(R)) - seriesMonomial(R, a, 1)) *
+    (Ring.one(powerSeriesRing(R)) - seriesMonomial(R, b, 1)) =
+      secondOrderDenominator(R)
+proof
+  have sumSeries : C(a) + C(b) =
+      Ring.one(powerSeriesRing(R))
+    rw [← seriesConstant.ring_add, sum, seriesConstant.ring_one]
+    rfl
+  have zero : R.zero - R.one = -R.one by ring
+  have productSeries : C(a) * C(b) =
+      -Ring.one(powerSeriesRing(R))
+    rw [← seriesConstant.ring_mul, product, ← zero,
+      seriesConstant.ring_sub, seriesConstant.ring_zero, seriesConstant.ring_one]
+    ring
+  have expand : (Ring.one(powerSeriesRing(R)) - seriesMonomial(R, a, 1)) *
+      (Ring.one(powerSeriesRing(R)) - seriesMonomial(R, b, 1)) =
+      Ring.one(powerSeriesRing(R)) -
+        (C(a) + C(b)) * seriesX(R) +
+        (C(a) * C(b)) * seriesX(R) ^ 2
+    rw [← seriesMonomial.linear, ← seriesMonomial.linear]
+    ring
+  rw [expand, sumSeries, productSeries]
+  unfold secondOrderDenominator
+  ring
+
+theorem seriesLinear.partial_fractions (a b s : R)
+  requires differenceInverse : s * (a - b) = R.one
+  shows (C(s) *
+      (seriesGeometric(R, a) - seriesGeometric(R, b))) *
+    ((Ring.one(powerSeriesRing(R)) - seriesMonomial(R, a, 1)) *
+      (Ring.one(powerSeriesRing(R)) - seriesMonomial(R, b, 1))) = seriesX(R)
+proof
+  have first := seriesGeometric.mul at R, a with *
+  have second := seriesGeometric.mul at R, b with *
+  have scalar : C(s) *
+      (C(a) - C(b)) =
+      Ring.one(powerSeriesRing(R))
+    rw [← seriesConstant.ring_sub, ← seriesConstant.ring_mul,
+      differenceInverse, seriesConstant.ring_one]
+    rfl
+  have rearrange : (C(s) *
+      (seriesGeometric(R, a) - seriesGeometric(R, b))) *
+      ((Ring.one(powerSeriesRing(R)) - seriesMonomial(R, a, 1)) *
+        (Ring.one(powerSeriesRing(R)) - seriesMonomial(R, b, 1))) =
+      C(s) *
+        (((Ring.one(powerSeriesRing(R)) - seriesMonomial(R, a, 1)) *
+            seriesGeometric(R, a)) *
+            (Ring.one(powerSeriesRing(R)) - seriesMonomial(R, b, 1)) -
+          ((Ring.one(powerSeriesRing(R)) - seriesMonomial(R, b, 1)) *
+            seriesGeometric(R, b)) *
+            (Ring.one(powerSeriesRing(R)) - seriesMonomial(R, a, 1))) by ring
+  rw [rearrange, first, second, ← seriesMonomial.linear, ← seriesMonomial.linear]
+  have collect : C(s) *
+      (Ring.one(powerSeriesRing(R)) *
+        (Ring.one(powerSeriesRing(R)) - C(b) * seriesX(R)) -
+       Ring.one(powerSeriesRing(R)) *
+        (Ring.one(powerSeriesRing(R)) - C(a) * seriesX(R))) =
+      (C(s) *
+        (C(a) - C(b))) * seriesX(R) by ring
+  rw [collect, scalar]
+  ring
+
+end Rings

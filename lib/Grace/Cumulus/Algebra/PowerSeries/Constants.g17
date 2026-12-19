@@ -1,0 +1,111 @@
+-- The coefficient ring embeds as constant formal series (ZF).
+-- Part of Cumulus, the Grace17 mathematics library.
+-- Copyright (c) 2026 Grant Passmore and the Cumulus contributors.
+-- Released under the Apache License 2.0. See LICENSE in the repository root.
+-- Authors: David Knothe
+
+module Grace.Cumulus.Algebra.PowerSeries.Constants
+import Coefficients
+
+section Rings
+variable (R : Set)
+hypothesis comm : CommRing(R)
+
+theorem seriesConstant.add (c d : R)
+  shows seriesConstant(R, c + d) =
+    seriesAdd(R, seriesConstant(R, c), seriesConstant(R, d))
+proof
+  have left := seriesConstant.mem at R, c + d with *
+  have first := seriesConstant.mem at R, c with *
+  have second := seriesConstant.mem at R, d with *
+  have right := seriesAdd.mem at R, seriesConstant(R, c), seriesConstant(R, d) with *
+  apply powerSeries.ext with left, right
+  intros n hn
+  have nNat := nat.omega.backward with hn
+  rw seriesAdd.coeff at R, seriesConstant(R, c), seriesConstant(R, d), n with *
+  have shape := natural.zero_or_successor with nNat
+  cases shape with zero | successor
+  . rw zero
+    rw [(seriesConstant.coeff_zero at R, c + d with *),
+      (seriesConstant.coeff_zero at R, c with *),
+      (seriesConstant.coeff_zero at R, d with *)]
+    rfl
+  . obtain ⟨k, kNat, equation⟩ := successor
+    rw equation
+    rw [(seriesConstant.coeff_succ at R, c + d, k with *),
+      (seriesConstant.coeff_succ at R, c, k with *),
+      (seriesConstant.coeff_succ at R, d, k with *)]
+    ring
+
+theorem seriesConstant.mul (c d : R)
+  shows seriesConstant(R, c * d) =
+    seriesMul(R, seriesConstant(R, c), seriesConstant(R, d))
+proof
+  unfold seriesConstant
+  have product := seriesMonomial.mul at R, c, d, 0, 0 with *
+  symm
+  simpa using product
+
+defgraph seriesConstantHom (c ∈ R.carrier) : Ring.carrier(powerSeriesRing(R)) :=
+  seriesConstant(R, c)
+proof
+  exact seriesConstant.ring_mem with *
+
+theorem seriesConstantHom.hom
+  shows seriesConstantHom(R) : R →+* powerSeriesRing(R)
+proof
+  have target := powerSeriesRing.comm_ring at R with *
+  have function := seriesConstantHom.function at R with *
+  have additive : ∀ c d ∈ R,
+      seriesConstantHom(R)(c + d) =
+      seriesConstantHom(R)(c) + seriesConstantHom(R)(d)
+    intros c hc d hd
+    have first := seriesConstant.ring_mem at R, c with *
+    have second := seriesConstant.ring_mem at R, d with *
+    rw [(seriesConstantHom.value at R, c + d with *),
+      (seriesConstantHom.value at R, c with *),
+      (seriesConstantHom.value at R, d with *), powerSeriesRing.add_apply]
+    exact seriesConstant.add with *
+  have multiplicative : ∀ c d ∈ R,
+      seriesConstantHom(R)(c * d) =
+      seriesConstantHom(R)(c) * seriesConstantHom(R)(d)
+    intros c hc d hd
+    have first := seriesConstant.ring_mem at R, c with *
+    have second := seriesConstant.ring_mem at R, d with *
+    rw [(seriesConstantHom.value at R, c * d with *),
+      (seriesConstantHom.value at R, c with *),
+      (seriesConstantHom.value at R, d with *), powerSeriesRing.mul_apply]
+    exact seriesConstant.mul with *
+  have unital : seriesConstantHom(R)(R[1]) = Ring.one(powerSeriesRing(R))
+    have one := Ring.one_mem at R with *
+    rw [(seriesConstantHom.value at R, R.one with *), powerSeriesRing.one]
+    unfold seriesOne
+    rfl
+  exact RingHom.mk with *
+
+theorem seriesConstantHom.injective
+  shows InjectiveBetween(seriesConstantHom(R), R.carrier,
+    Ring.carrier(powerSeriesRing(R)))
+proof
+  have function := seriesConstantHom.function at R with *
+  apply Injective.of_pointwise with function
+  intros c hc d hd same
+  have first := seriesConstantHom.value at R, c with *
+  have second := seriesConstantHom.value at R, d with *
+  have firstCoeff := seriesConstant.coeff_zero at R, c with *
+  have secondCoeff := seriesConstant.coeff_zero at R, d with *
+  cc
+
+theorem seriesConstant.numeral (n : Nat)
+  shows seriesConstant(R, ringNat(R.add, R.zero, R.one, n)) =
+    ringNat(Ring.add(powerSeriesRing(R)), Ring.zero(powerSeriesRing(R)),
+      Ring.one(powerSeriesRing(R)), n)
+proof
+  have hom := seriesConstantHom.hom with *
+  have mapped := RingHom.map_numeral at R, powerSeriesRing(R),
+    seriesConstantHom(R), n with *
+  rwa seriesConstantHom.value at mapped
+
+end Rings
+
+notation function "C(c)" => seriesConstant(R, c) via hypothesis CommRing(R) for R.carrier

@@ -252,6 +252,17 @@ function from the prime factorization, its multiplicativity, the identity
 `∑_{d ∣ n} μ(d) = [n = 1]`, and the inversion formula in both directions for
 integer-valued functions on the positive naturals.
 
+`Combinatorics.GeneratingFunctions` connects coefficient sequences with
+ordinary generating functions, convolution, shifts, and inclusive partial
+sums. Natural counting sequences embed injectively into the integer series
+ring. Finite order linear recurrences are equivalent to rational series
+equations with an explicit initial numerator and a unique solution.
+The existing Fibonacci and Lucas sequences have generating functions
+`X/(1-X-X²)` and `(2-X)/(1-X-X²)`. Formal partial fractions over the reals
+prove `fibonacci.binet` for every natural index; the partial
+sum formula follows from the same denominator identity. These results use
+ZF and require no analytic convergence theory.
+
 `Grace.Cumulus.Probability` is finite probability: probability spaces as
 weight functions on a finite sample space, events and their probabilities,
 uniform distributions, conditional probability and Bayes' theorem,
@@ -397,6 +408,41 @@ determinants of matrices over a commutative ring, polynomial rings in an
 arbitrary set of variables with evaluation, base change, and Dickson's
 finite-basis theorem, and field theory through integral extensions,
 Zariski's lemma, and the Nullstellensatz. Almost all of this is in ZF.
+
+`Algebra.PowerSeries` provides the formal power series ring
+`powerSeriesRing(R)` over a commutative ring. Its carrier `powerSeries(R)`
+consists of coefficient sequences indexed by the natural numbers.
+Coefficient extensionality,
+finite Cauchy multiplication, monomial shifts, finite sums and recursive
+finite products, constant embeddings, coefficientwise ring homomorphisms,
+the injective embedding of singleton-variable sparse polynomials, recursive
+inverses with a specified inverse of the constant coefficient, and geometric
+series are proved under ZF. `seriesInverse(R, a, u)` is the unique inverse
+of `a` when `u * seriesCoeff(a, 0) = R.one`.
+`seriesGeometric(R, c)` has coefficients `c ^ n`
+and inverts `1 - cX`; `seriesSpacedGeometric(R, j)` has coefficient one
+at multiples of a positive `j` and zero elsewhere, and inverts `1 - X ^ j`.
+Finite geometric sums satisfy the telescoping identity over any commutative
+ring. Monomial shifts have separate coefficient rules below
+and at or above the shift degree. Finite prefixes are provided by
+`seriesTruncate`; `recurrenceDenominator` and `recurrenceNumerator` translate
+finite order linear recurrences into series equations in both directions.
+`secondOrder.rational` handles arbitrary initial values for
+`a(n+2)=a(n)+a(n+1)`. Factorization and partial fractions for two linear
+factors are general ring results in `PowerSeries.PartialFractions`.
+`PowerSeries.Notation` provides `a⁻¹`, the multiplicative inverse of a
+ring unit. Its laws require `RingUnit`; for a series with constant
+coefficient one, `seriesUnit.inverse` identifies it with the recursive
+inverse. `C(c)` embeds a coefficient as a constant series. A scoped series
+ring interprets numerals as constant series.
+With `X` naming its indeterminate, the Lucas statement reads
+`lucasSeries = (2 - X) * (1 - X - X ^ 2)⁻¹`.
+`Real.FormalPowerSeries` supplies the coefficientwise integer-to-real
+embedding and the compatibility of real powers.
+`Complex.FormalPowerSeries` identifies this multiplication over
+`complexRing` with the existing `cauchyProduct`, using only finite sums.
+Its complete import closure is checked under ZF, as are the real and
+complex series modules and the Cauchy product theorem.
 
 Algebras over a commutative ring are the structures `Algebra.mk(K, A, ι)`,
 a base ring, a ring, and the structure map `ι : K →+* A`, with

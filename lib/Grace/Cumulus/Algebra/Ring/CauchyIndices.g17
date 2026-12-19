@@ -1,0 +1,165 @@
+-- Finite diagonals and reversal of natural Cauchy-product indices (ZF).
+-- Part of Cumulus, the Grace17 mathematics library.
+-- Copyright (c) 2026 Grant Passmore and the Cumulus contributors.
+-- Released under the Apache License 2.0. See LICENSE in the repository root.
+-- Authors: David Knothe
+
+module Grace.Cumulus.Algebra.Ring.CauchyIndices
+import SumSupport
+import Nat.SubtractionLemmas
+import Cardinal.Product
+
+def cauchyIndices (n : Nat) : Set :=
+  { p ∈ succ(n) × succ(n) | ∃ i ∈ succ(n), ∃ j ∈ succ(n),
+    p = (i, j) ∧ add(i, j) = n }
+
+theorem cauchyIndices.pair (n i j : Nat)
+  requires total : i + j = n
+  shows (i, j) ∈ cauchyIndices(n)
+proof
+  have boundI : i ≤ n by arith
+  have boundJ : j ≤ n by arith
+  have memberI := membership.successor_of_LessEqual with boundI
+  have memberJ := membership.successor_of_LessEqual with boundJ
+  apply cauchyIndices.membership.backward
+  refine ⟨(product.pair with memberI, memberJ), i, memberI,
+    j, memberJ, rfl, total⟩
+
+theorem cauchyIndices.finite (n : Nat)
+  shows Finite(cauchyIndices(n))
+proof
+  have finite := Finite.natural at succ(n)
+  have rectangle := Finite.product with finite, finite
+  have subset : cauchyIndices(n) ⊆ succ(n) × succ(n)
+    intros p hp
+    have data := cauchyIndices.membership.forward with hp
+    exact data.left
+  exact Finite.subset with rectangle, subset
+
+defgraph cauchyReverse (n : Nat) (i ∈ succ(n)) : succ(n) := sub(n, i)
+proof
+  have natural := natural.member at succ(n) with member
+  have bound := sub.le_self at n, i
+  exact membership.successor_of_LessEqual with bound
+
+theorem cauchyReverse.involution (n : Nat, i : Set)
+  requires member : i ∈ succ(n)
+  shows cauchyReverse(n)(cauchyReverse(n)(i)) = i
+proof
+  have natural := natural.member at succ(n) with member
+  have bound := LessEqual.of_membership_successor with member
+  have cancel := sub.add_cancel_left with bound
+  have back := sub.of_add_eq with cancel
+  have function := cauchyReverse.function at n
+  have image := FunctionBetween.apply_closed with function, member
+  have first := cauchyReverse.value with member
+  have second := cauchyReverse.value with image
+  cc
+
+theorem cauchyReverse.bijective (n : Nat)
+  shows BijectiveBetween(cauchyReverse(n), succ(n), succ(n))
+proof
+  have function := cauchyReverse.function at n
+  have law : ∀ i ∈ succ(n), cauchyReverse(n)(cauchyReverse(n)(i)) = i
+    intros i hi
+    exact cauchyReverse.involution with hi
+  exact Bijective.of_two_sided_inverse with function, function, law, law
+
+defgraph cauchyIndexPair (n : Nat) (i ∈ succ(n)) : cauchyIndices(n) :=
+  (i, sub(n, i))
+proof
+  have natural := natural.member at succ(n) with member
+  have bound := LessEqual.of_membership_successor with member
+  have cancel := sub.add_cancel_left with bound
+  exact cauchyIndices.pair with cancel
+
+defgraph cauchyIndexFirst (n : Nat) (p ∈ cauchyIndices(n)) : succ(n) := fst(p)
+proof
+  have data := cauchyIndices.membership.forward with member
+  obtain ⟨i, hi, j, hj, shape, total⟩ := data.right
+  rwa [shape, fst.pair]
+
+theorem cauchyIndexPair.bijective (n : Nat)
+  shows BijectiveBetween(cauchyIndexPair(n), succ(n), cauchyIndices(n))
+proof
+  have function := cauchyIndexPair.function at n
+  have inverse := cauchyIndexFirst.function at n
+  have leftLaw : ∀ i ∈ succ(n),
+      cauchyIndexFirst(n)(cauchyIndexPair(n)(i)) = i
+    intros i hi
+    have image := FunctionBetween.apply_closed with function, hi
+    have pair := cauchyIndexPair.value with hi
+    have first := cauchyIndexFirst.value with image
+    rw [first, pair, fst.pair]
+    rfl
+  have rightLaw : ∀ p ∈ cauchyIndices(n),
+      cauchyIndexPair(n)(cauchyIndexFirst(n)(p)) = p
+    intros p hp
+    have data := cauchyIndices.membership.forward with hp
+    obtain ⟨i, hi, j, hj, shape, total⟩ := data.right
+    have iNat := natural.member at succ(n) with hi
+    have jNat := natural.member at succ(n) with hj
+    have difference := sub.of_add_eq_left with total
+    have first := cauchyIndexFirst.value with hp
+    have pair := cauchyIndexPair.value with hi
+    rw [first, shape, fst.pair, pair, difference]
+    rfl
+  exact Bijective.of_two_sided_inverse with function, inverse, leftLaw, rightLaw
+
+section Rings
+variable (A add zero neg mul one : Set)
+hypothesis ring : IsCommRing(A, add, zero, neg, mul, one)
+
+theorem finiteRingSum.cauchy_reverse (w v : Set, n : Nat)
+  requires weightsW : w : succ(n) → A
+  requires weightsV : v : succ(n) → A
+  requires entries : ∀ i ∈ succ(n), w(i) = v(sub(n, i))
+  shows finiteRingSum(succ(n), A, add, zero, neg, mul, one, w) =
+    finiteRingSum(succ(n), A, add, zero, neg, mul, one, v)
+proof
+  have bijective := cauchyReverse.bijective at n
+  have values : ∀ i ∈ succ(n), w(i) = v(cauchyReverse(n)(i))
+    intros i hi
+    rw cauchyReverse.value at n, i with hi
+    exact entries with i, hi
+  exact finiteRingSum.reindex with *
+
+theorem finiteRingSum.cauchy_diagonal (w v : Set, n : Nat)
+  requires weightsW : w : succ(n) → A
+  requires weightsV : v : cauchyIndices(n) → A
+  requires entries : ∀ i ∈ succ(n), w(i) = v((i, sub(n, i)))
+  shows finiteRingSum(succ(n), A, add, zero, neg, mul, one, w) =
+    finiteRingSum(cauchyIndices(n), A, add, zero, neg, mul, one, v)
+proof
+  have bijective := cauchyIndexPair.bijective at n
+  have values : ∀ i ∈ succ(n), w(i) = v(cauchyIndexPair(n)(i))
+    intros i hi
+    rw cauchyIndexPair.value at n, i with hi
+    exact entries with i, hi
+  exact finiteRingSum.reindex with *
+
+theorem finiteRingSum.only (D w k : Set)
+  requires finite : Finite(D)
+  requires weights : w : D → A
+  requires index : k ∈ D
+  requires vanishes : ∀ i ∈ D, i ≠ k → w(i) = zero
+  shows finiteRingSum(D, A, add, zero, neg, mul, one, w) = w(k)
+proof
+  have ordinary := IsCommRing.ring with ring
+  have zeroIn := IsRing.zero_in_carrier with ordinary
+  have coefficient := FunctionBetween.apply_closed with weights, index
+  have single := coefficientSingle.function at D, A, zero, w(k), k with *
+  have entries : ∀ i ∈ D, w(i) = coefficientSingle(D, A, zero, w(k), k)(i)
+    intros i hi
+    by_cases same : i = k
+    . rw same
+      symm
+      exact coefficientSingle.same with *
+    . have absent := vanishes with i, hi, same
+      have selected := coefficientSingle.other at D, A, zero, w(k), k, i with *
+      cc
+  have equal := FunctionBetween.ext with weights, single, entries
+  have selected := finiteRingSum.single with ring, coefficient, index
+  cc
+
+end Rings

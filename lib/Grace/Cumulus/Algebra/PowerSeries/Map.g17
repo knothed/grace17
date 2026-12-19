@@ -1,0 +1,177 @@
+-- Coefficientwise functorial maps of formal series along ring homomorphisms.
+-- Part of Cumulus, the Grace17 mathematics library.
+-- Copyright (c) 2026 Grant Passmore and the Cumulus contributors.
+-- Released under the Apache License 2.0. See LICENSE in the repository root.
+-- Authors: David Knothe
+
+module Grace.Cumulus.Algebra.PowerSeries.Map
+import Constants
+import Ring.FiniteHom
+
+section Homomorphisms
+variable (R S h : Set)
+hypothesis source : CommRing(R)
+hypothesis target : CommRing(S)
+hypothesis hom : h : R →+* S
+
+defgraph seriesMap (a : Set) (n ∈ ℕ) : S.carrier := h(a(n))
+requires series : a ∈ powerSeries(R)
+proof
+  have sequence := powerSeries.mem_iff.forward with series
+  have coefficient := FunctionBetween.apply_closed with sequence, member
+  exact RingHom.map_mem with *
+
+theorem seriesMap.mem (a : Set)
+  requires series : a ∈ powerSeries(R)
+  shows seriesMap(R, S, h, a) ∈ powerSeries(S)
+proof
+  exact powerSeries.mem_iff.backward with
+    (seriesMap.function at R, S, h, a with *)
+
+theorem seriesMap.coeff (a : Set, n : Nat)
+  requires series : a ∈ powerSeries(R)
+  shows seriesCoeff(seriesMap(R, S, h, a), n) = h(seriesCoeff(a, n))
+proof
+  have index := nat.omega.forward at n with *
+  unfold seriesCoeff
+  exact seriesMap.value with *
+
+theorem seriesMap.add (a b : Set)
+  requires memberA : a ∈ powerSeries(R)
+  requires memberB : b ∈ powerSeries(R)
+  shows seriesMap(R, S, h, seriesAdd(R, a, b)) =
+    seriesAdd(S, seriesMap(R, S, h, a), seriesMap(R, S, h, b))
+proof
+  have sum := seriesAdd.mem at R, a, b with *
+  have first := seriesMap.mem at R, S, h, a with *
+  have second := seriesMap.mem at R, S, h, b with *
+  have left := seriesMap.mem at R, S, h, seriesAdd(R, a, b) with *
+  have right := seriesAdd.mem at S, seriesMap(R, S, h, a), seriesMap(R, S, h, b) with *
+  apply powerSeries.ext with left, right
+  intros n hn
+  have nNat := nat.omega.backward with hn
+  have aIn := seriesCoeff.mem at R, a, n with *
+  have bIn := seriesCoeff.mem at R, b, n with *
+  rw [(seriesMap.coeff at R, S, h, seriesAdd(R, a, b), n with *),
+    (seriesAdd.coeff at R, a, b, n with *),
+    (seriesAdd.coeff at S, seriesMap(R, S, h, a), seriesMap(R, S, h, b), n with *),
+    (seriesMap.coeff at R, S, h, a, n with *),
+    (seriesMap.coeff at R, S, h, b, n with *)]
+  exact RingHom.map_add with *
+
+theorem seriesMap.mul (a b : Set)
+  requires memberA : a ∈ powerSeries(R)
+  requires memberB : b ∈ powerSeries(R)
+  shows seriesMap(R, S, h, seriesMul(R, a, b)) =
+    seriesMul(S, seriesMap(R, S, h, a), seriesMap(R, S, h, b))
+proof
+  have sourceParts := CommRing.parts with source
+  have targetParts := CommRing.parts with target
+  have homParts := RingHom.parts with hom
+  have product := seriesMul.mem at R, a, b with *
+  have first := seriesMap.mem at R, S, h, a with *
+  have second := seriesMap.mem at R, S, h, b with *
+  have left := seriesMap.mem at R, S, h, seriesMul(R, a, b) with *
+  have right := seriesMul.mem at S, seriesMap(R, S, h, a), seriesMap(R, S, h, b) with *
+  apply powerSeries.ext with left, right
+  intros n hn
+  have nNat := nat.omega.backward with hn
+  have finite := Finite.natural at succ(n)
+  have weightsW := seriesDiagonal.function at R, a, b, n with *
+  have weightsV := seriesDiagonal.function at S, seriesMap(R, S, h, a),
+    seriesMap(R, S, h, b), n with *
+  have entries : ∀ i ∈ succ(n),
+      seriesDiagonal(S, seriesMap(R, S, h, a), seriesMap(R, S, h, b), n)(i) =
+      h(seriesDiagonal(R, a, b, n)(i))
+    intros i hi
+    have iNat := natural.member at succ(n) with hi
+    have iIn := nat.omega.forward at i with *
+    have dNat := sub.closed at n, i
+    have dIn := nat.omega.forward at sub(n, i) with *
+    have aIn := seriesCoeff.mem at R, a, i with *
+    have bIn := seriesCoeff.mem at R, b, sub(n, i) with *
+    rw [(seriesDiagonal.value at S, seriesMap(R, S, h, a),
+      seriesMap(R, S, h, b), n, i with *),
+      (seriesDiagonal.value at R, a, b, n, i with *),
+      (seriesMap.value at R, S, h, a, i with *),
+      (seriesMap.value at R, S, h, b, sub(n, i) with *)]
+    symm
+    exact RingHom.map_mul with *
+  rw [(seriesMap.coeff at R, S, h, seriesMul(R, a, b), n with *),
+    (seriesMul.coeff at R, a, b, n with *),
+    (seriesMul.coeff at S, seriesMap(R, S, h, a), seriesMap(R, S, h, b), n with *)]
+  exact finiteRingSum.map with *
+
+theorem seriesMap.one
+  shows seriesMap(R, S, h, seriesOne(R)) = seriesOne(S)
+proof
+  have one := seriesOne.mem at R with *
+  have left := seriesMap.mem with *
+  have right := seriesOne.mem at S with *
+  apply powerSeries.ext with left, right
+  intros n hn
+  have nNat := nat.omega.backward with hn
+  rw seriesMap.coeff at R, S, h, seriesOne(R), n with *
+  have shape := natural.zero_or_successor with nNat
+  cases shape with zero | successor
+  . rw [zero, (seriesOne.coeff_zero at R with *), (seriesOne.coeff_zero at S with *)]
+    exact RingHom.map_one with *
+  . obtain ⟨k, kNat, equation⟩ := successor
+    rw [equation, (seriesOne.coeff_succ at R, k with *),
+      (seriesOne.coeff_succ at S, k with *)]
+    exact RingHom.map_zero with *
+
+defgraph powerSeriesMap (a ∈ Ring.carrier(powerSeriesRing(R))) :
+    Ring.carrier(powerSeriesRing(S)) := seriesMap(R, S, h, a)
+proof
+  have series := powerSeriesRing.mem_iff.forward with *
+  have mapped := seriesMap.mem with *
+  exact powerSeriesRing.mem_iff.backward with mapped
+
+theorem powerSeriesMap.hom
+  shows powerSeriesMap(R, S, h) : powerSeriesRing(R) →+* powerSeriesRing(S)
+proof
+  have sourceRing := powerSeriesRing.comm_ring at R with *
+  have targetRing := powerSeriesRing.comm_ring at S with *
+  have function := powerSeriesMap.function at R, S, h with *
+  have additive : ∀ a b ∈ powerSeriesRing(R),
+      powerSeriesMap(R, S, h)(a + b) =
+      powerSeriesMap(R, S, h)(a) + powerSeriesMap(R, S, h)(b)
+    intros a ha b hb
+    have memberA := powerSeriesRing.mem_iff.forward with ha
+    have memberB := powerSeriesRing.mem_iff.forward with hb
+    have mappedA := seriesMap.mem at R, S, h, a with *
+    have mappedB := seriesMap.mem at R, S, h, b with *
+    have first := powerSeriesRing.mem_iff.backward at S, seriesMap(R, S, h, a) with *
+    have second := powerSeriesRing.mem_iff.backward at S, seriesMap(R, S, h, b) with *
+    rw [(powerSeriesMap.value at R, S, h, a + b with *),
+      (powerSeriesMap.value at R, S, h, a with *),
+      (powerSeriesMap.value at R, S, h, b with *),
+      (powerSeriesRing.add_apply at R, a, b with *),
+      (powerSeriesRing.add_apply at S, seriesMap(R, S, h, a), seriesMap(R, S, h, b) with *)]
+    exact seriesMap.add with *
+  have multiplicative : ∀ a b ∈ powerSeriesRing(R),
+      powerSeriesMap(R, S, h)(a * b) =
+      powerSeriesMap(R, S, h)(a) * powerSeriesMap(R, S, h)(b)
+    intros a ha b hb
+    have memberA := powerSeriesRing.mem_iff.forward with ha
+    have memberB := powerSeriesRing.mem_iff.forward with hb
+    have mappedA := seriesMap.mem at R, S, h, a with *
+    have mappedB := seriesMap.mem at R, S, h, b with *
+    have first := powerSeriesRing.mem_iff.backward at S, seriesMap(R, S, h, a) with *
+    have second := powerSeriesRing.mem_iff.backward at S, seriesMap(R, S, h, b) with *
+    rw [(powerSeriesMap.value at R, S, h, a * b with *),
+      (powerSeriesMap.value at R, S, h, a with *),
+      (powerSeriesMap.value at R, S, h, b with *),
+      (powerSeriesRing.mul_apply at R, a, b with *),
+      (powerSeriesRing.mul_apply at S, seriesMap(R, S, h, a), seriesMap(R, S, h, b) with *)]
+    exact seriesMap.mul with *
+  have unital : powerSeriesMap(R, S, h)(Ring.one(powerSeriesRing(R))) =
+      Ring.one(powerSeriesRing(S))
+    have one := Ring.one_mem at powerSeriesRing(R) with *
+    rw [(powerSeriesMap.value at R, S, h, Ring.one(powerSeriesRing(R)) with *),
+      (powerSeriesRing.one at R), (powerSeriesRing.one at S)]
+    exact seriesMap.one with *
+  exact RingHom.mk with *
+
+end Homomorphisms

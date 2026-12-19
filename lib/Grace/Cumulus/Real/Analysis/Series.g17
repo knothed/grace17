@@ -6,7 +6,7 @@
 
 module Grace.Cumulus.Real.Analysis.Series
 import FiniteSum
-import ExtremeValue
+import SequentialCompactness
 
 -- Section: Series
 -- A series sums to S when its sequence of partial sums converges to S.

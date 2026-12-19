@@ -1,0 +1,52 @@
+-- Integer generating functions of natural counting sequences (ZF).
+-- Part of Cumulus, the Grace17 mathematics library.
+-- Copyright (c) 2026 Grant Passmore and the Cumulus contributors.
+-- Released under the Apache License 2.0. See LICENSE in the repository root.
+-- Authors: David Knothe
+
+module Grace.Cumulus.Combinatorics.GeneratingFunctions.Counting
+import Defs
+import Algebra.Ring.Integer
+import Algebra.PowerSeries.Notation
+
+defgraph countingSeries (a : Set) (n ∈ ℕ) : ℤ := integerOfNat(a(n))
+requires sequence : a : ℕ → ℕ
+proof
+  have index := FunctionBetween.apply_closed with sequence, member
+  have natural := nat.omega.backward with index
+  exact integerOfNat.integer with *
+
+instance countingSeries.ring_mem (a : Set)
+  requires sequence : a : ℕ → ℕ
+  shows countingSeries(a) ∈ powerSeriesRing(integerRing)
+proof
+  have function := countingSeries.function at a with *
+  rw ← integerRing.carrier at function
+  exact powerSeriesRing.mem_iff.backward with
+    (powerSeries.mem_iff.backward with function)
+
+theorem countingSeries.coeff (a : Set, n : Nat)
+  requires sequence : a : ℕ → ℕ
+  shows seriesCoeff(countingSeries(a), n) = integerOfNat(a(n))
+proof
+  have index := nat.omega.forward at n with *
+  unfold seriesCoeff
+  exact countingSeries.value with *
+
+theorem countingSeries.injective (a b : Set)
+  requires first : a : ℕ → ℕ
+  requires second : b : ℕ → ℕ
+  requires same : countingSeries(a) = countingSeries(b)
+  shows a = b
+proof
+  apply FunctionBetween.ext with first, second
+  intros n hn
+  have natural := nat.omega.backward with hn
+  have an := FunctionBetween.apply_closed with first, hn
+  have bn := FunctionBetween.apply_closed with second, hn
+  have aNat := nat.omega.backward with an
+  have bNat := nat.omega.backward with bn
+  have equal : seriesCoeff(countingSeries(a), n) =
+      seriesCoeff(countingSeries(b), n) by rw same
+  rw [countingSeries.coeff, countingSeries.coeff] at equal
+  exact integerOfNat.injective with equal

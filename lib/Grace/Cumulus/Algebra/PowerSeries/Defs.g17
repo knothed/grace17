@@ -1,0 +1,186 @@
+-- Formal power series as natural coefficient sequences, with monomials (ZF).
+-- Part of Cumulus, the Grace17 mathematics library.
+-- Copyright (c) 2026 Grant Passmore and the Cumulus contributors.
+-- Released under the Apache License 2.0. See LICENSE in the repository root.
+-- Authors: David Knothe
+
+module Grace.Cumulus.Algebra.PowerSeries.Defs
+import Ring.UnitInverse
+import CoefficientSingle
+import Nat.SubtractionLemmas
+
+-- This is the carrier of series, independently of its bundled ring.
+def powerSeries (R : Set) : Set := functionSpace(ℕ, Ring.carrier(R))
+def seriesOf (R f : Set) : Set := f
+def seriesCoeff (a : Set, n : Nat) : Set := a(n)
+def seriesZero (R : Set) : Set := constantFunction(ℕ, Ring.carrier(R), Ring.zero(R))
+def seriesMonomial (R c : Set, k : Nat) : Set :=
+  coefficientSingle(ℕ, Ring.carrier(R), Ring.zero(R), c, k)
+def seriesConstant (R c : Set) : Set := seriesMonomial(R, c, 0)
+def seriesOne (R : Set) : Set := seriesConstant(R, Ring.one(R))
+def seriesX (R : Set) : Set := seriesMonomial(R, Ring.one(R), 1)
+
+theorem powerSeries.mem_iff (R a : Set)
+  shows a ∈ powerSeries(R) ↔ (a : ℕ → Ring.carrier(R))
+proof
+  unfold powerSeries
+  exact functionSpace.mem_iff
+
+theorem seriesOf.mem (R f : Set)
+  requires sequence : f : ℕ → Ring.carrier(R)
+  shows seriesOf(R, f) ∈ powerSeries(R)
+proof
+  unfold seriesOf
+  exact powerSeries.mem_iff.backward with sequence
+
+theorem seriesOf.coeff (R f : Set, n : Nat)
+  shows seriesCoeff(seriesOf(R, f), n) = f(n)
+proof
+  simp [seriesCoeff, seriesOf]
+
+theorem seriesCoeff.mem (R a : Set, n : Nat)
+  requires series : a ∈ powerSeries(R)
+  shows seriesCoeff(a, n) ∈ Ring.carrier(R)
+proof
+  have sequence := powerSeries.mem_iff.forward with series
+  have index := nat.omega.forward at n with *
+  unfold seriesCoeff
+  exact FunctionBetween.apply_closed with sequence, index
+
+theorem powerSeries.ext (R a b : Set)
+  requires memberA : a ∈ powerSeries(R)
+  requires memberB : b ∈ powerSeries(R)
+  requires coefficients : ∀ n ∈ ℕ, seriesCoeff(a, n) = seriesCoeff(b, n)
+  shows a = b
+proof
+  have sequenceA := powerSeries.mem_iff.forward with memberA
+  have sequenceB := powerSeries.mem_iff.forward with memberB
+  apply FunctionBetween.ext with sequenceA, sequenceB
+  intros n hn
+  have natural := nat.omega.backward with hn
+  have same := coefficients with n, hn
+  simpa [seriesCoeff] using same
+
+theorem powerSeries.eq_iff (R a b : Set)
+  requires memberA : a ∈ powerSeries(R)
+  requires memberB : b ∈ powerSeries(R)
+  shows a = b ↔ (∀ n ∈ ℕ, seriesCoeff(a, n) = seriesCoeff(b, n))
+proof
+  constructor
+  . intros same n hn
+    rw same
+    rfl
+  . intro coefficients
+    exact powerSeries.ext with *
+
+section Rings
+variable (R : Set)
+hypothesis comm : CommRing(R)
+
+theorem seriesZero.mem
+  shows seriesZero(R) ∈ powerSeries(R)
+proof
+  have zeroIn := Ring.zero_mem at R with *
+  have sequence := constantFunction.function at ℕ, Ring.carrier(R), Ring.zero(R) with *
+  unfold seriesZero
+  exact powerSeries.mem_iff.backward with sequence
+
+theorem seriesZero.coeff (n : Nat)
+  shows seriesCoeff(seriesZero(R), n) = Ring.zero(R)
+proof
+  have zeroIn := Ring.zero_mem at R with *
+  have index := nat.omega.forward at n with *
+  unfold seriesCoeff
+  unfold seriesZero
+  exact constantFunction.apply with *
+
+theorem seriesMonomial.mem (c : R, k : Nat)
+  shows seriesMonomial(R, c, k) ∈ powerSeries(R)
+proof
+  have zeroIn := Ring.zero_mem at R with *
+  have sequence := coefficientSingle.function at ℕ, Ring.carrier(R), Ring.zero(R), c, k with *
+  unfold seriesMonomial
+  exact powerSeries.mem_iff.backward with sequence
+
+theorem seriesMonomial.coeff_same (c : R, k : Nat)
+  shows seriesCoeff(seriesMonomial(R, c, k), k) = c
+proof
+  have zeroIn := Ring.zero_mem at R with *
+  have index := nat.omega.forward at k with *
+  unfold seriesCoeff
+  unfold seriesMonomial
+  exact coefficientSingle.same with *
+
+theorem seriesMonomial.coeff_other (c : R, k n : Nat)
+  requires different : n ≠ k
+  shows seriesCoeff(seriesMonomial(R, c, k), n) = Ring.zero(R)
+proof
+  have zeroIn := Ring.zero_mem at R with *
+  have index := nat.omega.forward at n with *
+  unfold seriesCoeff
+  unfold seriesMonomial
+  exact coefficientSingle.other with *
+
+theorem seriesConstant.mem (c : R)
+  shows seriesConstant(R, c) ∈ powerSeries(R)
+proof
+  unfold seriesConstant
+  exact seriesMonomial.mem with *
+
+theorem seriesConstant.coeff_zero (c : R)
+  shows seriesCoeff(seriesConstant(R, c), 0) = c
+proof
+  unfold seriesConstant
+  exact seriesMonomial.coeff_same with *
+
+theorem seriesConstant.coeff_succ (c : R, n : Nat)
+  shows seriesCoeff(seriesConstant(R, c), succ(n)) = Ring.zero(R)
+proof
+  have different : succ(n) ≠ 0 by arith
+  unfold seriesConstant
+  exact seriesMonomial.coeff_other with *
+
+theorem seriesOne.mem
+  shows seriesOne(R) ∈ powerSeries(R)
+proof
+  have oneIn := Ring.one_mem at R with *
+  unfold seriesOne
+  exact seriesConstant.mem with *
+
+theorem seriesOne.coeff_zero
+  shows seriesCoeff(seriesOne(R), 0) = Ring.one(R)
+proof
+  have oneIn := Ring.one_mem at R with *
+  unfold seriesOne
+  exact seriesConstant.coeff_zero with *
+
+theorem seriesOne.coeff_succ (n : Nat)
+  shows seriesCoeff(seriesOne(R), succ(n)) = Ring.zero(R)
+proof
+  have oneIn := Ring.one_mem at R with *
+  unfold seriesOne
+  exact seriesConstant.coeff_succ with *
+
+theorem seriesX.mem
+  shows seriesX(R) ∈ powerSeries(R)
+proof
+  have oneIn := Ring.one_mem at R with *
+  unfold seriesX
+  exact seriesMonomial.mem with *
+
+theorem seriesX.coeff_one
+  shows seriesCoeff(seriesX(R), 1) = Ring.one(R)
+proof
+  have oneIn := Ring.one_mem at R with *
+  unfold seriesX
+  exact seriesMonomial.coeff_same with *
+
+theorem seriesX.coeff_other (n : Nat)
+  requires different : n ≠ 1
+  shows seriesCoeff(seriesX(R), n) = Ring.zero(R)
+proof
+  have oneIn := Ring.one_mem at R with *
+  unfold seriesX
+  exact seriesMonomial.coeff_other with *
+
+end Rings

@@ -1,0 +1,180 @@
+-- Triples of natural indices of a fixed total and their finite fibres (ZF).
+-- Part of Cumulus, the Grace17 mathematics library.
+-- Copyright (c) 2026 Grant Passmore and the Cumulus contributors.
+-- Released under the Apache License 2.0. See LICENSE in the repository root.
+-- Authors: David Knothe
+
+module Grace.Cumulus.Algebra.Ring.CauchyTriples
+import CauchyIndices
+import FiberSum
+
+def cauchyTriples (n : Nat) : Set :=
+  {t ∈ succ(n) × (succ(n) × succ(n)) |
+    ∃ i ∈ succ(n), ∃ j ∈ succ(n), ∃ k ∈ succ(n),
+      t = (i, (j, k)) ∧ add(add(i, j), k) = n}
+
+theorem cauchyTriples.contains (n i j k : Nat)
+  requires total : i + j + k = n
+  shows (i, (j, k)) ∈ cauchyTriples(n)
+proof
+  have boundI : i ≤ n by arith
+  have boundJ : j ≤ n by arith
+  have boundK : k ≤ n by arith
+  have hi := membership.successor_of_LessEqual with boundI
+  have hj := membership.successor_of_LessEqual with boundJ
+  have hk := membership.successor_of_LessEqual with boundK
+  have inner := product.pair with hj, hk
+  have outer := product.pair with hi, inner
+  exact cauchyTriples.membership.backward with
+    ⟨outer, i, hi, j, hj, k, hk, rfl, total⟩
+
+theorem cauchyTriples.finite (n : Nat)
+  shows Finite(cauchyTriples(n))
+proof
+  have finite := Finite.natural at succ(n)
+  have pairs := Finite.product with finite, finite
+  have triples := Finite.product with finite, pairs
+  have subset : cauchyTriples(n) ⊆ succ(n) × (succ(n) × succ(n))
+    intros t ht
+    exact (cauchyTriples.membership.forward with ht).left
+  exact Finite.subset with triples, subset
+
+-- The degree of the product of the first two factors.
+defgraph cauchyFirstDegree (n : Nat) (t ∈ cauchyTriples(n)) : succ(n) :=
+  add(fst(t), fst(snd(t)))
+proof
+  have data := cauchyTriples.membership.forward with member
+  obtain ⟨i, hi, j, hj, k, hk, shape, total⟩ := data.right
+  have iNat := natural.member at succ(n) with hi
+  have jNat := natural.member at succ(n) with hj
+  have kNat := natural.member at succ(n) with hk
+  have bound : i + j ≤ n by arith
+  rw [shape, fst.pair, snd.pair, fst.pair]
+  exact membership.successor_of_LessEqual with bound
+
+-- Fixing the first degree s leaves exactly s+1 choices of the first index.
+defgraph cauchyTripleAt (n s : Nat) (i ∈ succ(s)) :
+    finiteSumFiber(cauchyTriples(n), cauchyFirstDegree(n), s) :=
+  (i, (sub(s, i), sub(n, s)))
+requires degree : s ∈ succ(n)
+proof
+  have iNat := natural.member at succ(s) with member
+  have boundI := LessEqual.of_membership_successor with member
+  have boundS := LessEqual.of_membership_successor with degree
+  have sumIJ := sub.add_cancel_left with boundI
+  have sumSK := sub.add_cancel_left with boundS
+  have total : i + sub(s, i) + sub(n, s) = n by cc
+  have triple := cauchyTriples.contains with total
+  have value := cauchyFirstDegree.value with triple
+  have first : cauchyFirstDegree(n)((i, (sub(s, i), sub(n, s)))) = s
+    rwa [value, fst.pair, snd.pair, fst.pair]
+  exact finiteSumFiber.membership.backward with ⟨triple, first⟩
+
+defgraph cauchyTripleFirst (n s : Nat)
+    (t ∈ finiteSumFiber(cauchyTriples(n), cauchyFirstDegree(n), s)) :
+    succ(s) := fst(t)
+requires degree : s ∈ succ(n)
+proof
+  have fiber := finiteSumFiber.membership.forward with member
+  have data := cauchyTriples.membership.forward with fiber.left
+  obtain ⟨i, hi, j, hj, k, hk, shape, total⟩ := data.right
+  have iNat := natural.member at succ(n) with hi
+  have jNat := natural.member at succ(n) with hj
+  have value := cauchyFirstDegree.value with fiber.left
+  have sum : i + j = s
+    have fixed := fiber.right
+    rw [shape, fst.pair, snd.pair, fst.pair] at value
+    cc
+  have bound : i ≤ s by arith
+  rw [shape, fst.pair]
+  exact membership.successor_of_LessEqual with bound
+
+theorem cauchyTripleAt.bijective (n s : Nat)
+  requires degree : s ∈ succ(n)
+  shows BijectiveBetween(cauchyTripleAt(n, s), succ(s),
+    finiteSumFiber(cauchyTriples(n), cauchyFirstDegree(n), s))
+proof
+  have function := cauchyTripleAt.function at n, s with *
+  have inverse := cauchyTripleFirst.function at n, s with *
+  have leftLaw : ∀ i ∈ succ(s),
+      cauchyTripleFirst(n, s)(cauchyTripleAt(n, s)(i)) = i
+    intros i hi
+    have image := FunctionBetween.apply_closed with function, hi
+    have first := cauchyTripleFirst.value at n, s, cauchyTripleAt(n, s)(i) with *
+    have value := cauchyTripleAt.value at n, s, i with *
+    rw [first, value, fst.pair]
+    rfl
+  have rightLaw : ∀ t ∈ finiteSumFiber(cauchyTriples(n), cauchyFirstDegree(n), s),
+      cauchyTripleAt(n, s)(cauchyTripleFirst(n, s)(t)) = t
+    intros t ht
+    have fiber := finiteSumFiber.membership.forward with ht
+    have data := cauchyTriples.membership.forward with fiber.left
+    obtain ⟨i, hi, j, hj, k, hk, shape, total⟩ := data.right
+    have iNat := natural.member at succ(n) with hi
+    have jNat := natural.member at succ(n) with hj
+    have kNat := natural.member at succ(n) with hk
+    have value := cauchyFirstDegree.value with fiber.left
+    have fixed := fiber.right
+    have sum : i + j = s
+      rw [shape, fst.pair, snd.pair, fst.pair] at value
+      cc
+    have sumSK : s + k = n by cc
+    have differenceJ := sub.of_add_eq_left with sum
+    have differenceK := sub.of_add_eq_left with sumSK
+    have bound : i ≤ s by arith
+    have index := membership.successor_of_LessEqual with bound
+    have first := cauchyTripleFirst.value at n, s, t with *
+    have pair := cauchyTripleAt.value at n, s, i with *
+    rw [first, shape, fst.pair, pair, differenceJ, differenceK]
+    rfl
+  exact Bijective.of_two_sided_inverse with function, inverse, leftLaw, rightLaw
+
+defgraph cauchyRotate (n : Nat) (t ∈ cauchyTriples(n)) : cauchyTriples(n) :=
+  (fst(snd(t)), (snd(snd(t)), fst(t)))
+proof
+  have data := cauchyTriples.membership.forward with member
+  obtain ⟨i, hi, j, hj, k, hk, shape, total⟩ := data.right
+  have iNat := natural.member at succ(n) with hi
+  have jNat := natural.member at succ(n) with hj
+  have kNat := natural.member at succ(n) with hk
+  have rotated : j + k + i = n by arith
+  rw [shape, fst.pair, snd.pair, fst.pair, snd.pair]
+  exact cauchyTriples.contains with rotated
+
+theorem cauchyRotate.period (n : Nat, t : Set)
+  requires triple : t ∈ cauchyTriples(n)
+  shows cauchyRotate(n)(cauchyRotate(n)(cauchyRotate(n)(t))) = t
+proof
+  have function := cauchyRotate.function at n
+  have once := FunctionBetween.apply_closed with function, triple
+  have twice := FunctionBetween.apply_closed with function, once
+  have first := cauchyRotate.value with triple
+  have second := cauchyRotate.value with once
+  have third := cauchyRotate.value with twice
+  have data := cauchyTriples.membership.forward with triple
+  obtain ⟨i, hi, j, hj, k, hk, shape, total⟩ := data.right
+  rw [third, second, first, shape]
+  simp [fst.pair, snd.pair]
+
+theorem cauchyRotate.bijective (n : Nat)
+  shows BijectiveBetween(cauchyRotate(n), cauchyTriples(n), cauchyTriples(n))
+proof
+  have function := cauchyRotate.function at n
+  have inverse := compose.function at cauchyRotate(n), cauchyRotate(n),
+    cauchyTriples(n), cauchyTriples(n), cauchyTriples(n) with *
+  have leftLaw : ∀ t ∈ cauchyTriples(n),
+      compose(cauchyRotate(n), cauchyRotate(n), cauchyTriples(n),
+        cauchyTriples(n), cauchyTriples(n))(cauchyRotate(n)(t)) = t
+    intros t ht
+    have image := FunctionBetween.apply_closed with function, ht
+    rw compose.apply at cauchyRotate(n), cauchyRotate(n), cauchyTriples(n),
+      cauchyTriples(n), cauchyTriples(n), cauchyRotate(n)(t) with *
+    exact cauchyRotate.period with ht
+  have rightLaw : ∀ t ∈ cauchyTriples(n),
+      cauchyRotate(n)(compose(cauchyRotate(n), cauchyRotate(n), cauchyTriples(n),
+        cauchyTriples(n), cauchyTriples(n))(t)) = t
+    intros t ht
+    rw compose.apply at cauchyRotate(n), cauchyRotate(n), cauchyTriples(n),
+      cauchyTriples(n), cauchyTriples(n), t with *
+    exact cauchyRotate.period with ht
+  exact Bijective.of_two_sided_inverse with function, inverse, leftLaw, rightLaw

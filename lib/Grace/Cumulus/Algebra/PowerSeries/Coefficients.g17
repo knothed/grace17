@@ -1,0 +1,317 @@
+-- Monomial shifts and the coefficient interface of the bundled series ring.
+-- Part of Cumulus, the Grace17 mathematics library.
+-- Copyright (c) 2026 Grant Passmore and the Cumulus contributors.
+-- Released under the Apache License 2.0. See LICENSE in the repository root.
+-- Authors: David Knothe
+
+module Grace.Cumulus.Algebra.PowerSeries.Coefficients
+import Ring
+import Ring.Pow
+
+section Rings
+variable (R : Set)
+hypothesis comm : CommRing(R)
+
+theorem powerSeriesRing.mem_iff (a : Set)
+  shows a ∈ powerSeriesRing(R) ↔ a ∈ powerSeries(R)
+proof
+  rw powerSeriesRing.carrier
+  tauto
+
+theorem powerSeriesRing.add_apply (a b : powerSeriesRing(R))
+  shows a + b = seriesAdd(R, a, b)
+proof
+  have memberA := powerSeriesRing.mem_iff.forward at R, a with *
+  have memberB := powerSeriesRing.mem_iff.forward at R, b with *
+  rw powerSeriesRing.add
+  exact seriesAddition.apply with *
+
+theorem powerSeriesRing.mul_apply (a b : powerSeriesRing(R))
+  shows a * b = seriesMul(R, a, b)
+proof
+  have memberA := powerSeriesRing.mem_iff.forward at R, a with *
+  have memberB := powerSeriesRing.mem_iff.forward at R, b with *
+  rw powerSeriesRing.mul
+  exact seriesMultiplication.apply with *
+
+theorem powerSeriesRing.neg_apply (a : powerSeriesRing(R))
+  shows -a = seriesNeg(R, a)
+proof
+  have memberA := powerSeriesRing.mem_iff.forward with *
+  rw powerSeriesRing.neg
+  exact seriesNegation.value with *
+
+instance powerSeriesRing.coeff_mem (a : powerSeriesRing(R), n : Nat)
+  shows seriesCoeff(a, n) ∈ R
+proof
+  have series := powerSeriesRing.mem_iff.forward with *
+  exact seriesCoeff.mem with *
+
+theorem powerSeriesRing.ext (a b : powerSeriesRing(R))
+  requires coefficients : ∀ n ∈ ℕ, seriesCoeff(a, n) = seriesCoeff(b, n)
+  shows a = b
+proof
+  have first := powerSeriesRing.mem_iff.forward at R, a with *
+  have second := powerSeriesRing.mem_iff.forward at R, b with *
+  exact powerSeries.ext with *
+
+theorem powerSeriesRing.coeff_add (a b : powerSeriesRing(R), n : Nat)
+  shows seriesCoeff(a + b, n) = seriesCoeff(a, n) + seriesCoeff(b, n)
+proof
+  have first := powerSeriesRing.mem_iff.forward at R, a with *
+  have second := powerSeriesRing.mem_iff.forward at R, b with *
+  rw powerSeriesRing.add_apply
+  exact seriesAdd.coeff with *
+
+theorem powerSeriesRing.coeff_neg (a : powerSeriesRing(R), n : Nat)
+  shows seriesCoeff(-a, n) = -seriesCoeff(a, n)
+proof
+  have series := powerSeriesRing.mem_iff.forward with *
+  rw powerSeriesRing.neg_apply
+  exact seriesNeg.coeff with *
+
+theorem powerSeriesRing.coeff_zero (n : Nat)
+  shows seriesCoeff(Ring.zero(powerSeriesRing(R)), n) = R.zero
+proof
+  rw powerSeriesRing.zero
+  exact seriesZero.coeff with *
+
+theorem powerSeriesRing.coeff_mul (a b : powerSeriesRing(R), n : Nat)
+  shows seriesCoeff(a * b, n) =
+    finiteRingSum(succ(n), R.carrier, R.add, R.zero, R.neg, R.mul, R.one,
+      seriesDiagonal(R, a, b, n))
+proof
+  have first := powerSeriesRing.mem_iff.forward at R, a with *
+  have second := powerSeriesRing.mem_iff.forward at R, b with *
+  rw powerSeriesRing.mul_apply
+  exact seriesMul.coeff with *
+
+instance seriesDiagonal.sum_mem (a b : powerSeriesRing(R), n : Nat)
+  shows finiteRingSum(succ(n), R.carrier, R.add, R.zero, R.neg, R.mul, R.one,
+    seriesDiagonal(R, a, b, n)) ∈ R.carrier
+proof
+  have value := powerSeriesRing.coeff_mem at R, a * b, n with *
+  rwa powerSeriesRing.coeff_mul at value
+
+instance seriesMonomial.ring_mem (c : R, k : Nat)
+  shows seriesMonomial(R, c, k) ∈ powerSeriesRing(R)
+proof
+  exact powerSeriesRing.mem_iff.backward with (seriesMonomial.mem at R, c, k with *)
+
+instance seriesX.ring_mem
+  shows seriesX(R) ∈ powerSeriesRing(R)
+proof
+  exact powerSeriesRing.mem_iff.backward with (seriesX.mem at R with *)
+
+instance seriesConstant.ring_mem (c : R)
+  shows seriesConstant(R, c) ∈ powerSeriesRing(R)
+proof
+  exact powerSeriesRing.mem_iff.backward with (seriesConstant.mem at R, c with *)
+
+theorem seriesMonomial.mul_coeff_below (c : R, k n : Nat, a : Set)
+  requires memberA : a ∈ powerSeries(R)
+  requires below : n < k
+  shows seriesCoeff(seriesMul(R, seriesMonomial(R, c, k), a), n) = R.zero
+proof
+  have parts := CommRing.parts with comm
+  have monomial := seriesMonomial.mem at R, c, k with *
+  have finite := Finite.natural at succ(n)
+  have weights := seriesDiagonal.function at R, seriesMonomial(R, c, k), a, n with *
+  have vanishes : ∀ i ∈ succ(n),
+      seriesDiagonal(R, seriesMonomial(R, c, k), a, n)(i) = R.zero
+    intros i hi
+    have iNat := natural.member at succ(n) with hi
+    have bound := LessEqual.of_membership_successor with hi
+    have different : i ≠ k by arith
+    have dNat := sub.closed at n, i
+    have ai := seriesCoeff.mem at R, a, sub(n, i) with *
+    have coefficient := seriesMonomial.coeff_other at R, c, k, i with *
+    unfold seriesCoeff at coefficient
+    rw [(seriesDiagonal.value at R, seriesMonomial(R, c, k), a, n, i with *), coefficient]
+    ring
+  rw seriesMul.coeff at R, seriesMonomial(R, c, k), a, n with *
+  exact finiteRingSum.zero with *
+
+theorem seriesMonomial.mul_coeff_ge (c : R, k n : Nat, a : Set)
+  requires memberA : a ∈ powerSeries(R)
+  requires above : k ≤ n
+  shows seriesCoeff(seriesMul(R, seriesMonomial(R, c, k), a), n) =
+    c * seriesCoeff(a, sub(n, k))
+proof
+  have parts := CommRing.parts with comm
+  have monomial := seriesMonomial.mem at R, c, k with *
+  have finite := Finite.natural at succ(n)
+  have index := membership.successor_of_LessEqual with above
+  have weights := seriesDiagonal.function at R, seriesMonomial(R, c, k), a, n with *
+  have vanishes : ∀ i ∈ succ(n), i ≠ k →
+      seriesDiagonal(R, seriesMonomial(R, c, k), a, n)(i) = R.zero
+    intros i hi different
+    have iNat := natural.member at succ(n) with hi
+    have dNat := sub.closed at n, i
+    have ai := seriesCoeff.mem at R, a, sub(n, i) with *
+    have coefficient := seriesMonomial.coeff_other at R, c, k, i with *
+    unfold seriesCoeff at ai
+    unfold seriesCoeff at coefficient
+    rw [(seriesDiagonal.value at R, seriesMonomial(R, c, k), a, n, i with *), coefficient]
+    ring
+  have selected := finiteRingSum.only at R.carrier, R.add, R.zero, R.neg,
+    R.mul, R.one, succ(n), seriesDiagonal(R, seriesMonomial(R, c, k), a, n), k with *
+  have coefficient := seriesMonomial.coeff_same at R, c, k with *
+  unfold seriesCoeff at coefficient
+  rw [(seriesMul.coeff at R, seriesMonomial(R, c, k), a, n with *),
+    selected, (seriesDiagonal.value at R, seriesMonomial(R, c, k), a, n, k with *),
+    coefficient]
+  unfold seriesCoeff
+  rfl
+
+theorem seriesMonomial.mul (c d : R, k l : Nat)
+  shows seriesMul(R, seriesMonomial(R, c, k), seriesMonomial(R, d, l)) =
+    seriesMonomial(R, c * d, k + l)
+proof
+  have first := seriesMonomial.mem at R, c, k with *
+  have second := seriesMonomial.mem at R, d, l with *
+  have left := seriesMul.mem at R, seriesMonomial(R, c, k), seriesMonomial(R, d, l) with *
+  have right := seriesMonomial.mem at R, c * d, k + l with *
+  apply powerSeries.ext with left, right
+  intros n hn
+  have nNat := nat.omega.backward with hn
+  by_cases same : n = k + l
+  . have above : k ≤ n by arith
+    have total : k + l = n by cc
+    have difference := sub.of_add_eq_left with total
+    rw [(seriesMonomial.mul_coeff_ge at R, c, k, n, seriesMonomial(R, d, l) with *),
+      difference, (seriesMonomial.coeff_same at R, d, l with *), same,
+      (seriesMonomial.coeff_same at R, c * d, k + l with *)]
+    rfl
+  . have rhs := seriesMonomial.coeff_other at R, c * d, k + l, n with *
+    rw rhs
+    by_cases below : n < k
+    . exact seriesMonomial.mul_coeff_below with *
+    . have above : k ≤ n by arith
+      have total := sub.add_cancel_left with above
+      have different : sub(n, k) ≠ l
+        intro equal
+        apply same
+        rw equal at total
+        symm
+        exact total
+      rw [(seriesMonomial.mul_coeff_ge at R, c, k, n, seriesMonomial(R, d, l) with *),
+        (seriesMonomial.coeff_other at R, d, l, sub(n, k) with *)]
+      ring
+
+theorem seriesX.pow (m : Nat)
+  shows seriesX(R) ^ m = seriesMonomial(R, R.one, m)
+proof
+  induction m
+  | zero =>
+    rw Ring.pow_zero
+    simp [powerSeriesRing.one, seriesOne, seriesConstant]
+  | succ(k) using ih =>
+    have oneIn := Ring.one_mem at R with *
+    have first := seriesX.ring_mem at R with *
+    have second := seriesMonomial.ring_mem at R, R.one, k with *
+    have degreeStep : succ(k) = k + (1:N) by arith
+    rw [degreeStep, Ring.pow_succ_left, ih, powerSeriesRing.mul_apply]
+    unfold seriesX
+    rw seriesMonomial.mul at R, R.one, R.one, 1, k with *
+    have unit : R[1] * R[1] = R[1] by ring
+    have degree : (1:N) + k = succ(k) by arith
+    rw [unit, degree, ← degreeStep]
+    rfl
+
+theorem seriesX.pow_coeff_same (k : Nat)
+  shows seriesCoeff(seriesX(R) ^ k, k) = R.one
+proof
+  have one := Ring.one_mem at R with *
+  rw seriesX.pow
+  exact seriesMonomial.coeff_same with *
+
+theorem seriesX.pow_coeff_other (k n : Nat)
+  requires different : n ≠ k
+  shows seriesCoeff(seriesX(R) ^ k, n) = R.zero
+proof
+  have one := Ring.one_mem at R with *
+  rw seriesX.pow
+  exact seriesMonomial.coeff_other with *
+
+theorem seriesX.mul_pow_coeff_below (a : powerSeriesRing(R), k n : Nat)
+  requires below : n < k
+  shows seriesCoeff(seriesX(R) ^ k * a, n) = R.zero
+proof
+  have memberA := powerSeriesRing.mem_iff.forward with *
+  rw [powerSeriesRing.mul_apply, seriesX.pow]
+  exact seriesMonomial.mul_coeff_below with *
+
+theorem seriesX.mul_pow_coeff_ge (a : powerSeriesRing(R), k n : Nat)
+  requires above : k ≤ n
+  shows seriesCoeff(seriesX(R) ^ k * a, n) = seriesCoeff(a, sub(n, k))
+proof
+  have memberA := powerSeriesRing.mem_iff.forward with *
+  have difference := sub.closed at n, k
+  have coefficient := seriesCoeff.mem at R, a, sub(n, k) with *
+  rw [powerSeriesRing.mul_apply, seriesX.pow,
+    (seriesMonomial.mul_coeff_ge at R, R.one, k, n, a with *)]
+  ring
+
+theorem powerSeriesRing.coeff_one (n : Nat)
+  shows seriesCoeff(Ring.one(powerSeriesRing(R)), n) =
+    seriesCoeff(seriesOne(R), n)
+proof
+  rw powerSeriesRing.one
+
+theorem powerSeriesRing.coeff_sub (a b : powerSeriesRing(R), n : Nat)
+  shows seriesCoeff(a - b, n) = seriesCoeff(a, n) - seriesCoeff(b, n)
+proof
+  have subtraction : a - b = a + -b by ring
+  rw [subtraction, powerSeriesRing.coeff_add, powerSeriesRing.coeff_neg]
+  ring
+
+theorem seriesMonomial.denominator_coeff_below
+    (a : powerSeriesRing(R), c : R, j n : Nat)
+  requires below : n < j
+  shows seriesCoeff((Ring.one(powerSeriesRing(R)) - seriesMonomial(R, c, j)) * a, n) =
+    seriesCoeff(a, n)
+proof
+  have memberA := powerSeriesRing.mem_iff.forward with *
+  have expand : (Ring.one(powerSeriesRing(R)) - seriesMonomial(R, c, j)) * a =
+      a - seriesMonomial(R, c, j) * a by ring
+  rw [expand, powerSeriesRing.coeff_sub, powerSeriesRing.mul_apply,
+    (seriesMonomial.mul_coeff_below at R, c, j, n, a with *)]
+  ring
+
+theorem seriesMonomial.denominator_coeff_ge
+    (a : powerSeriesRing(R), c : R, j n : Nat)
+  requires above : j ≤ n
+  shows seriesCoeff((Ring.one(powerSeriesRing(R)) - seriesMonomial(R, c, j)) * a, n) =
+    seriesCoeff(a, n) - c * seriesCoeff(a, sub(n, j))
+proof
+  have memberA := powerSeriesRing.mem_iff.forward with *
+  have expand : (Ring.one(powerSeriesRing(R)) - seriesMonomial(R, c, j)) * a =
+      a - seriesMonomial(R, c, j) * a by ring
+  rw [expand, powerSeriesRing.coeff_sub, powerSeriesRing.mul_apply,
+    (seriesMonomial.mul_coeff_ge at R, c, j, n, a with *)]
+  rfl
+
+theorem seriesMonomial.denominator_constant (c : R, j : Nat)
+  requires positive : 0 < j
+  shows seriesCoeff(Ring.one(powerSeriesRing(R)) - seriesMonomial(R, c, j), 0) = R.one
+proof
+  have different : (0:N) ≠ j by arith
+  rw [powerSeriesRing.coeff_sub, powerSeriesRing.coeff_one,
+    (seriesOne.coeff_zero at R with *),
+    (seriesMonomial.coeff_other at R, c, j, 0 with *)]
+  ring
+
+theorem powerSeriesRing.coeff_scale
+    (a : powerSeriesRing(R), c : R, n : Nat)
+  shows seriesCoeff(seriesConstant(R, c) * a, n) = c * seriesCoeff(a, n)
+proof
+  have sequence := powerSeriesRing.mem_iff.forward with *
+  have above : (0:N) ≤ n by arith
+  have difference := sub.zero_right at n
+  rw powerSeriesRing.mul_apply
+  unfold seriesConstant
+  rw [seriesMonomial.mul_coeff_ge with *, difference]
+  rfl
+
+end Rings
